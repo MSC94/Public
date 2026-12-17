@@ -1,0 +1,3736 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Ruderregatta Regiepult & Prüfungsbrett (8 Bahnen)</title>
+    <style>
+        :root {
+            --water-dark: #005b96;
+            --water-light: #0077be;
+            --text-light: #f4f7f6;
+            --panel-bg: #1e272e;
+            --panel-bg-alt: #253038;
+            --accent: #0be881;
+            --examiner-accent: #4bcffa;
+            --examinee-accent: #ffdd59;
+            --warmup-accent: #ffdd59;
+            --danger: #ff3f34;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #12171a;
+            color: var(--text-light);
+            margin: 0;
+            padding: 15px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Kopfbereich / Globale Steuerung */
+        .header-controls {
+            background-color: var(--panel-bg);
+            padding: 12px 20px;
+            border-radius: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+            border-top: 3px solid var(--examiner-accent);
+        }
+        .header-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+        .role-badge {
+            background: rgba(75, 207, 250, 0.16);
+            color: var(--examiner-accent);
+            border: 1px solid rgba(75, 207, 250, 0.45);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+        }
+        .role-badge.examinee {
+            background: rgba(255, 221, 89, 0.16);
+            color: var(--examinee-accent);
+            border-color: rgba(255, 221, 89, 0.45);
+        }
+        select, button, input[type="text"], input[type="number"] {
+            padding: 7px 10px;
+            border-radius: 5px;
+            border: 1px solid #485460;
+            background: #2f3640;
+            color: white;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        select:disabled, input:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        button {
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            border: none;
+            padding: 7px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 5px;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .btn-start { background-color: #05c46b; color: #1e272e; }
+        .btn-start:hover { background-color: #0be881; }
+        .btn-pause { background-color: #ffa801; color: #1e272e; }
+        .btn-reset { background-color: #ff3f34; color: white; }
+        .btn-reset:hover { background-color: #ff5e57; }
+        .btn-reset-all { background-color: #485460; color: #f4f7f6; border: 1px solid #808e9b; }
+        .btn-reset-all:hover { background-color: #576574; }
+        .btn-secondary-sm {
+            background-color: #2f3640;
+            color: #f4f7f6;
+            border: 1px solid #485460;
+            padding: 5px 9px;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+        .btn-secondary-sm:hover {
+            background-color: #3c4852;
+        }
+        .timer-display {
+            font-size: 22px;
+            font-family: monospace;
+            background: #000;
+            padding: 4px 14px;
+            border-radius: 5px;
+            color: var(--accent);
+        }
+
+        /* Szenariostart & Wind-Leiste (Prüferansicht) */
+        .setup-panel {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 12px 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+            border-left: 5px solid var(--examiner-accent);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .setup-panel.hidden {
+            display: none;
+        }
+        .setup-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .setup-title {
+            margin: 0;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .setup-hint {
+            font-size: 12px;
+            color: #d2dae2;
+        }
+
+        /* Prüfling-Steuerpult (WKR-Boot A + weiße Fahne Backboard / Steuerboard je Boot) */
+        .examinee-panel {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            padding: 12px 14px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+            border-left: 5px solid var(--examinee-accent);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .examinee-panel.hidden {
+            display: none;
+        }
+        .examinee-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 6px;
+            overflow-x: auto;
+        }
+        .examinee-boat-card {
+            background-color: var(--panel-bg-alt);
+            border: 1px solid #3c4852;
+            border-left: 4px solid #fff;
+            border-radius: 6px;
+            padding: 6px 7px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 158px;
+        }
+        .examinee-boat-card.inactive {
+            display: none;
+        }
+        .examinee-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .flag-signal-pill {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            background: rgba(128, 142, 155, 0.22);
+            color: #d2dae2;
+        }
+        .flag-signal-pill.active {
+            background: #ffffff;
+            color: #12171a;
+            box-shadow: 0 0 8px rgba(255,255,255,0.45);
+        }
+        .flag-btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 0.75fr;
+            gap: 5px;
+        }
+        .btn-flag {
+            padding: 5px 6px;
+            font-size: 11px;
+            border-radius: 4px;
+            background: #182026;
+            color: #f4f7f6;
+            border: 1px solid #485460;
+        }
+        .btn-flag:hover {
+            background: #2f3640;
+        }
+        .btn-flag.selected-port {
+            background: #ffffff;
+            color: #12171a;
+            border-color: #ffffff;
+        }
+        .btn-flag.selected-stbd {
+            background: #ffffff;
+            color: #12171a;
+            border-color: #ffffff;
+        }
+        .btn-flag.clear {
+            background: rgba(255, 63, 52, 0.16);
+            color: #ff8a80;
+            border-color: rgba(255, 63, 52, 0.45);
+        }
+        .btn-flag.clear:hover {
+            background: rgba(255, 63, 52, 0.28);
+        }
+        .cmd-subrow {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+        .btn-cmd {
+            padding: 4px 6px;
+            font-size: 11px;
+            border-radius: 4px;
+            background: #182026;
+            color: #f4f7f6;
+            border: 1px solid #485460;
+        }
+        .btn-cmd:hover {
+            background: #2f3640;
+        }
+        .btn-cmd.stop-active {
+            background: #ff3f34;
+            color: #ffffff;
+            border-color: #ff5e57;
+        }
+        .btn-cmd.lane-active-port {
+            background: #4bcffa;
+            color: #12171a;
+            border-color: #4bcffa;
+        }
+        .btn-cmd.lane-active-stbd {
+            background: #ffdd59;
+            color: #12171a;
+            border-color: #ffdd59;
+        }
+        .cmd-mini-status {
+            font-size: 10px;
+            color: #a5b1c2;
+            display: flex;
+            justify-content: space-between;
+            gap: 4px;
+            padding: 0 2px;
+        }
+        .badge-stop {
+            background: #ff3f34;
+            color: #fff;
+            font-weight: 800;
+            font-size: 10px;
+            padding: 0 4px;
+            border-radius: 2px;
+        }
+        .badge-lane {
+            background: #4bcffa;
+            color: #12171a;
+            font-weight: 800;
+            font-size: 10px;
+            padding: 0 4px;
+            border-radius: 2px;
+        }
+
+        /* Wind- & WKR-Boot A-Leisten */
+        .wind-bar {
+            background-color: #182026;
+            border: 1px solid #3c4852;
+            border-radius: 7px;
+            padding: 8px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .wind-controls-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+        }
+        .wind-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12px;
+            color: #d2dae2;
+        }
+        .wind-item label {
+            font-weight: 700;
+            color: var(--examiner-accent);
+        }
+        .wind-badge {
+            background: rgba(11, 232, 129, 0.14);
+            border: 1px solid rgba(11, 232, 129, 0.4);
+            color: var(--accent);
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* Fenster WKR-Boot A in der Prüflingsansicht */
+        .wkr-a-bar {
+            background-color: #182026;
+            border: 1px solid #3c4852;
+            border-left: 4px solid var(--examinee-accent);
+            border-radius: 7px;
+            padding: 9px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .wkr-a-speed-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: #212b33;
+            border: 1px solid #3c4852;
+            border-radius: 5px;
+            padding: 5px 9px;
+            font-size: 12px;
+        }
+        .wkr-a-pace-readout {
+            font-family: monospace;
+            font-weight: bold;
+            color: var(--accent);
+            background: #12171a;
+            padding: 3px 7px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .wkr-a-badge {
+            background: rgba(255, 221, 89, 0.15);
+            border: 1px solid rgba(255, 221, 89, 0.45);
+            color: var(--examinee-accent);
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* Hindernis-Konfiguration im Szenariostart-Fenster */
+        .obstacle-bar {
+            background-color: #182026;
+            border: 1px solid #485460;
+            border-left: 4px solid #ff9f1a;
+            border-radius: 7px;
+            padding: 9px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .obstacle-controls-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+        .obstacle-point-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: #212b33;
+            border: 1px solid #3c4852;
+            border-radius: 5px;
+            padding: 5px 8px;
+            font-size: 12px;
+        }
+        .obstacle-point-title {
+            font-weight: 700;
+            color: #ffdd59;
+        }
+        .obstacle-input-inline {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .obstacle-input-inline label {
+            font-size: 11px;
+            color: #d2dae2;
+            font-weight: 600;
+        }
+        .obstacle-input-inline select,
+        .obstacle-input-inline input[type="number"] {
+            padding: 4px 6px;
+            font-size: 12px;
+            background: #12171a;
+            border: 1px solid #485460;
+            border-radius: 4px;
+            color: #fff;
+            width: 82px;
+        }
+        .obstacle-input-inline select {
+            width: 126px;
+        }
+        .obstacle-toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffdd59;
+            user-select: none;
+        }
+        .obstacle-toggle-label input[type="checkbox"] {
+            accent-color: #ff9f1a;
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+        .obstacle-badge {
+            background: rgba(255, 159, 26, 0.16);
+            border: 1px solid rgba(255, 159, 26, 0.45);
+            color: #ffdd59;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        .official-signal-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            background: #212b33;
+            border: 1px solid #3c4852;
+            border-radius: 5px;
+            padding: 5px 8px;
+            font-size: 12px;
+        }
+        .btn-official-flag {
+            padding: 4px 9px;
+            font-size: 11px;
+            border-radius: 4px;
+            border: 1px solid #485460;
+            background: #182026;
+            color: #d2dae2;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-official-flag:hover {
+            background: #2f3640;
+        }
+        .btn-official-flag.side-red-active {
+            background: #ff3f34;
+            color: #ffffff;
+            border-color: #ff6b6b;
+            box-shadow: 0 0 8px rgba(255, 63, 52, 0.65);
+        }
+        .btn-official-flag.side-white-active,
+        .btn-official-flag.finish-white-active {
+            background: #ffffff;
+            color: #12171a;
+            border-color: #ffffff;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+        }
+        .official-flag-overlay {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 800;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+        }
+        .official-flag-overlay.hidden {
+            display: none;
+        }
+        .official-flag-overlay.red {
+            background: rgba(255, 63, 52, 0.92);
+            color: #ffffff;
+            border: 1px solid #ff9f9f;
+        }
+        .official-flag-overlay.white {
+            background: rgba(255, 255, 255, 0.95);
+            color: #12171a;
+            border: 1px solid #d2dae2;
+        }
+        .obstacle-badge.inactive {
+            background: rgba(128, 142, 155, 0.14);
+            border-color: rgba(128, 142, 155, 0.35);
+            color: #a5b1c2;
+        }
+
+        /* 6 Boote nebeneinander in einer Reihe */
+        .setup-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+            overflow-x: auto;
+        }
+        .setup-boat-card {
+            background-color: var(--panel-bg-alt);
+            border: 1px solid #3c4852;
+            border-left: 4px solid #fff;
+            border-radius: 6px;
+            padding: 6px 7px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 148px;
+        }
+        .setup-boat-card.warmup-card {
+            background-color: #292a22;
+            border-color: #5c5329;
+            border-left: 5px solid var(--warmup-accent);
+        }
+        .setup-boat-card.inactive {
+            display: none;
+        }
+        .setup-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: #d2dae2;
+            font-weight: bold;
+        }
+        .control-lane-pill {
+            font-size: 10px;
+            background: rgba(75, 207, 250, 0.15);
+            color: var(--examiner-accent);
+            padding: 2px 5px;
+            border-radius: 4px;
+            white-space: nowrap;
+            font-weight: bold;
+        }
+        .control-lane-pill.warmup-pill {
+            background: rgba(255, 221, 89, 0.16);
+            color: var(--warmup-accent);
+        }
+        .setup-fields {
+            display: grid;
+            grid-template-columns: 44px 1fr 68px;
+            gap: 5px;
+        }
+        .setup-fields-warmup {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+        .setup-fields-secondary {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+        }
+        .setup-field {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+        .setup-field label {
+            font-size: 10px;
+            color: #a5b1c2;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .setup-field input,
+        .setup-field select {
+            padding: 4px 5px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #182026;
+            border: 1px solid #485460;
+            border-radius: 4px;
+            color: #fff;
+            width: 100%;
+            min-width: 0;
+        }
+        .setup-field input:focus,
+        .setup-field select:focus {
+            outline: none;
+            border-color: var(--examiner-accent);
+        }
+
+        /* Schalter-Zeilen je Boot */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #182026;
+            border: 1px solid #3c4852;
+            border-radius: 4px;
+            padding: 4px 7px;
+            font-size: 11px;
+        }
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            color: #d2dae2;
+            font-weight: 600;
+            user-select: none;
+        }
+        .toggle-label input[type="checkbox"] {
+            accent-color: var(--examiner-accent);
+            cursor: pointer;
+            margin: 0;
+            width: 13px;
+            height: 13px;
+        }
+        .false-start-label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            color: #ffd6d6;
+            font-weight: 600;
+            user-select: none;
+        }
+        .false-start-label input[type="checkbox"] {
+            accent-color: var(--danger);
+            cursor: pointer;
+            margin: 0;
+            width: 13px;
+            height: 13px;
+        }
+        .btn-obey-toggle {
+            padding: 3px 8px;
+            font-size: 10px;
+            border-radius: 4px;
+            border: 1px solid #485460;
+            background: #253038;
+            color: #d2dae2;
+            cursor: pointer;
+        }
+        .btn-obey-toggle.obey-yes {
+            background: rgba(11, 232, 129, 0.2);
+            border-color: #0be881;
+            color: #0be881;
+        }
+        .btn-obey-toggle.obey-no {
+            background: rgba(255, 63, 52, 0.16);
+            border-color: rgba(255, 63, 52, 0.5);
+            color: #ff8a80;
+        }
+        .state-tag {
+            font-size: 10px;
+            font-weight: bold;
+            padding: 1px 5px;
+            border-radius: 3px;
+        }
+        .state-tag.on {
+            background: rgba(75, 207, 250, 0.16);
+            color: var(--examiner-accent);
+        }
+        .state-tag.off {
+            background: rgba(128, 142, 155, 0.2);
+            color: #a5b1c2;
+        }
+        .state-tag.danger-on {
+            background: rgba(255, 63, 52, 0.22);
+            color: #ff6b6b;
+        }
+
+        /* Integrierte Geschwindigkeitsregelung je Boot */
+        .speed-section {
+            border-top: 1px solid #3c4852;
+            padding-top: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .pace-display {
+            font-size: 16px;
+            font-family: monospace;
+            font-weight: bold;
+            text-align: center;
+            background: #12171a;
+            padding: 3px 4px;
+            border-radius: 4px;
+            color: #0be881;
+        }
+        .pace-display.warmup-pace {
+            color: var(--warmup-accent);
+        }
+        .pace-display span { font-size: 10px; color: #808e9b; }
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        input[type="range"] {
+            flex-grow: 1;
+            cursor: pointer;
+            min-width: 0;
+        }
+        .pace-slider {
+            direction: rtl;
+        }
+        .btn-step {
+            padding: 2px 7px;
+            background: #485460;
+            font-size: 12px;
+        }
+        .btn-step:hover { background: #808e9b; }
+        .telemetry {
+            display: flex;
+            justify-content: space-between;
+            gap: 4px;
+            font-size: 10px;
+            color: #d2dae2;
+        }
+
+        /* 2D Regattastrecke Gesamtcontainer */
+        .course-wrapper {
+            background-color: #1e272e;
+            border-radius: 8px;
+            padding: 10px 15px 15px 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            overflow-x: auto;
+        }
+
+        /* Streckenmarkierungen oben (0m bis 2000m) */
+        .distance-ruler {
+            position: relative;
+            height: 28px;
+            margin-left: 110px;
+            margin-right: 45px;
+            border-bottom: 1px solid #485460;
+            margin-bottom: 4px;
+        }
+        .dist-marker {
+            position: absolute;
+            transform: translateX(-50%);
+            font-size: 11px;
+            font-weight: bold;
+            color: #d2dae2;
+            bottom: 4px;
+            white-space: nowrap;
+        }
+        .dist-marker.highlight-100 {
+            color: #ffdd59;
+        }
+        .dist-marker::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -4px;
+            width: 2px;
+            height: 5px;
+            background: #808e9b;
+        }
+        .dist-marker.highlight-100::after {
+            background: #ffdd59;
+        }
+
+        /* Wasserfläche */
+        .race-course {
+            background: linear-gradient(180deg, var(--water-dark) 0%, var(--water-light) 100%);
+            border: 3px solid #3d3d3d;
+            border-radius: 6px;
+            position: relative;
+            min-width: 1050px;
+            user-select: none;
+        }
+
+        /* SVG-Overlay für dicke Hindernis-Linie in der Rennbahn */
+        .obstacle-svg-overlay {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            pointer-events: none;
+        }
+
+        /* Wind-Anzeige oben rechts auf der Wasserfläche */
+        .course-wind-overlay {
+            position: absolute;
+            right: 56px;
+            top: 44px;
+            background: rgba(12, 23, 30, 0.78);
+            border: 1px solid rgba(75, 207, 250, 0.45);
+            border-radius: 6px;
+            padding: 4px 9px;
+            font-size: 11px;
+            color: #e2f1f8;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 6;
+            pointer-events: none;
+        }
+        .wind-arrow {
+            display: inline-block;
+            font-size: 14px;
+            color: var(--examiner-accent);
+            font-weight: bold;
+            transition: transform 0.2s ease;
+        }
+
+        /* Startturm vor dem Start */
+        .start-tower-area {
+            position: absolute;
+            left: 0;
+            top: 38px;
+            bottom: 85px;
+            width: 55px;
+            background: rgba(0, 0, 0, 0.25);
+            border-right: 1px dashed rgba(255,255,255,0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+        }
+        .start-tower {
+            width: 34px;
+            height: 110px;
+            background: #d2dae2;
+            border: 2px solid #1e272e;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 2px;
+            box-shadow: 3px 3px 8px rgba(0,0,0,0.6);
+        }
+        .tower-roof {
+            width: 38px;
+            height: 8px;
+            background: #ff3f34;
+            border-radius: 2px;
+        }
+        .tower-lights {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: #1e272e;
+            padding: 4px;
+            border-radius: 3px;
+        }
+        .light-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #485460;
+        }
+        .light-dot.red { background: #ff3f34; }
+        .light-dot.green { background: #0be881; }
+        .tower-label {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            font-size: 10px;
+            font-weight: bold;
+            color: #1e272e;
+            letter-spacing: 1px;
+        }
+
+        /* Steg & Zufahrtsbahn oben (12,5 m Breite, Mitte = 6,25 m über Bahn 1) */
+        .warmup-lane {
+            height: 38px;
+            background: rgba(0, 35, 65, 0.45);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.5);
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding-left: 110px;
+        }
+        .warmup-centerline {
+            position: absolute;
+            left: 110px;
+            right: 45px;
+            top: 50%;
+            border-top: 1px dotted rgba(255, 221, 89, 0.25);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .jetty-dock {
+            position: absolute;
+            right: 45px;
+            top: 0;
+            width: 110px;
+            height: 12px;
+            background: repeating-linear-gradient(90deg, #8b5a2b, #8b5a2b 8px, #5c3a18 8px, #5c3a18 10px);
+            border-bottom: 2px solid #3e2710;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 1px 1px 1px #000;
+            z-index: 2;
+        }
+        .warmup-text {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.65);
+            font-style: italic;
+            letter-spacing: 0.4px;
+            pointer-events: none;
+        }
+
+        /* Regattabahnen 1 bis 8 (12,5 m Breite je Bahn) */
+        .lane {
+            height: 38px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .lane-centerline {
+            position: absolute;
+            left: 110px;
+            right: 45px;
+            top: 50%;
+            border-top: 1px dotted rgba(255, 255, 255, 0.16);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .lane-number {
+            position: absolute;
+            left: 65px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.85);
+            font-size: 13px;
+            background: rgba(0,0,0,0.35);
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        /* Bojenlinien (Albano-System) */
+        .buoy-line {
+            position: absolute;
+            left: 110px;
+            right: 45px;
+            bottom: -3px;
+            height: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .buoy {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            box-shadow: 0 0 2px rgba(0,0,0,0.8);
+        }
+        .buoy.zone-end {
+            background-color: #ff3f34;
+            border: 1px solid #ffdd59;
+        }
+        .buoy.zone-mid {
+            background-color: #ffffff;
+            opacity: 0.75;
+        }
+
+        /* Vertikale Streckenlinien im Wasser */
+        .track-grid-line {
+            position: absolute;
+            top: 38px;
+            bottom: 85px;
+            width: 1px;
+            background: rgba(255, 255, 255, 0.18);
+            z-index: 1;
+            pointer-events: none;
+        }
+        .track-grid-line.line-100m {
+            background: rgba(255, 221, 89, 0.45);
+            border-left: 1px dashed rgba(255, 221, 89, 0.7);
+            width: 0;
+        }
+        .start-line {
+            position: absolute;
+            left: 110px;
+            top: 38px;
+            bottom: 85px;
+            width: 3px;
+            background-color: #ffffff;
+            z-index: 2;
+        }
+        .finish-line {
+            position: absolute;
+            right: 45px;
+            top: 38px;
+            bottom: 85px;
+            width: 6px;
+            background: repeating-linear-gradient(
+                0deg,
+                #fff,
+                #fff 8px,
+                #000 8px,
+                #000 16px
+            );
+            z-index: 2;
+        }
+
+        /* Rennboote & Hochfahrendes Boot */
+        .boat-wrapper {
+            position: absolute;
+            left: 65px;
+            top: 0;
+            display: flex;
+            align-items: center;
+            z-index: 5;
+            transition: left 0.05s linear;
+        }
+        .warmup-boat-wrapper {
+            position: absolute;
+            top: 0;
+            display: flex;
+            align-items: center;
+            z-index: 6;
+            transition: left 0.05s linear;
+        }
+        .boat-label {
+            position: absolute;
+            right: 52px;
+            background: rgba(0, 0, 0, 0.82);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .flag-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            background: #ffffff;
+            color: #12171a;
+            font-weight: 800;
+            font-size: 10px;
+            padding: 0 4px;
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(255,255,255,0.7);
+        }
+        .warmup-boat-label {
+            position: absolute;
+            left: 52px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid rgba(255, 221, 89, 0.5);
+            color: #ffdd59;
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .boat-num-badge {
+            background: rgba(255,255,255,0.18);
+            color: #ffdd59;
+            font-weight: bold;
+            padding: 0 4px;
+            border-radius: 2px;
+            font-size: 10px;
+        }
+        .boat-hull {
+            width: 45px;
+            height: 10px;
+            border-radius: 40% 85% 85% 40%;
+            position: relative;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.6);
+            transition: transform 0.12s linear;
+        }
+        .boat-hull.point-left {
+            border-radius: 85% 40% 40% 85%;
+        }
+        .boat-hull::after {
+            content: '';
+            position: absolute;
+            top: -7px;
+            left: 18px;
+            width: 2px;
+            height: 24px;
+            background: #fff;
+        }
+        .boat-hull.point-left::after {
+            left: 25px;
+        }
+
+        /* WKR-Boot A: startet unterhalb der Regattabahn und taucht nach Start der Ruderboote hinter ihnen auf */
+        .wkr-a-boat-wrapper {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            z-index: 3;
+            transition: left 0.05s linear;
+        }
+        .wkr-a-label {
+            position: absolute;
+            right: 52px;
+            background: rgba(0, 0, 0, 0.86);
+            border: 1px solid rgba(75, 207, 250, 0.6);
+            color: var(--examiner-accent);
+            padding: 1px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        /* Freie Fläche unter Bahn 8 für WKR-Boote (Drag & Drop) */
+        .sandbox-area {
+            height: 85px;
+            background: rgba(0, 25, 45, 0.55);
+            border-top: 2px solid rgba(255, 255, 255, 0.6);
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+        }
+        .sandbox-title {
+            position: absolute;
+            left: 15px;
+            top: 6px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.65);
+            pointer-events: none;
+        }
+        .draggable-boat {
+            position: absolute;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            padding: 4px;
+            border-radius: 4px;
+            z-index: 10;
+            user-select: none;
+        }
+        .draggable-boat:active {
+            cursor: grabbing;
+            transform: scale(1.08);
+        }
+        .draggable-tag {
+            font-size: 10px;
+            background: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 1px 4px;
+            border-radius: 3px;
+            margin-right: 4px;
+        }
+
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            font-size: 12px;
+            color: #d2dae2;
+            margin-top: 8px;
+            align-items: center;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .boats-aligned-lamp {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(18, 23, 26, 0.85);
+            border: 1px solid #485460;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .boats-aligned-lamp.hidden {
+            display: none;
+        }
+        .status-bulb {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            display: inline-block;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .status-bulb.red {
+            background-color: #ff3f34;
+            box-shadow: 0 0 8px rgba(255, 63, 52, 0.75);
+            border: 1px solid #ff8a80;
+        }
+        .status-bulb.white {
+            background-color: #ffffff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.95);
+            border: 1px solid #e2f1f8;
+        }
+        .aligned-toggle-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: 5px;
+            border: 1px solid #485460;
+            background: #2f3640;
+            color: #f4f7f6;
+        }
+        .aligned-toggle-btn.is-aligned {
+            background: #ffffff;
+            color: #12171a;
+            border-color: #ffffff;
+        }
+        .examinee-global-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: #182026;
+            border: 1px solid #3c4852;
+            border-radius: 7px;
+            padding: 8px 12px;
+        }
+        .btn-white-athletes-tower {
+            padding: 6px 11px;
+            font-size: 12px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+        .btn-white-athletes-tower.active {
+            background: #ffffff;
+            color: #12171a;
+            border-color: #ffffff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.75);
+        }
+        .monitor-pill.white-all-active {
+            background: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            border-color: #ffffff;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+        }
+        .btn-red-flag {
+            padding: 6px 11px;
+            font-size: 12px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 63, 52, 0.55);
+            background: rgba(255, 63, 52, 0.16);
+            color: #ff8a80;
+        }
+        .btn-red-flag.active {
+            background: #ff3f34;
+            color: #ffffff;
+            border-color: #ff6b6b;
+            box-shadow: 0 0 10px rgba(255, 63, 52, 0.65);
+        }
+        .btn-bell {
+            padding: 6px 11px;
+            font-size: 12px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 221, 89, 0.55);
+            background: rgba(255, 221, 89, 0.14);
+            color: #ffdd59;
+        }
+        .btn-bell.ringing {
+            background: #ffdd59;
+            color: #12171a;
+            border-color: #ffffff;
+            box-shadow: 0 0 12px rgba(255, 221, 89, 0.9);
+        }
+        .examiner-signal-monitor {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            background: #182026;
+            border: 1px solid #3c4852;
+            border-radius: 7px;
+            padding: 6px 10px;
+            font-size: 12px;
+        }
+        .monitor-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: bold;
+            background: rgba(128, 142, 155, 0.18);
+            color: #d2dae2;
+            border: 1px solid #485460;
+        }
+        .monitor-pill.red-active {
+            background: rgba(255, 63, 52, 0.25);
+            color: #ff8a80;
+            border-color: #ff3f34;
+        }
+        .monitor-pill.bell-active {
+            background: rgba(255, 221, 89, 0.25);
+            color: #ffdd59;
+            border-color: #ffdd59;
+        }
+        .monitor-pill.white-active {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            border-color: #ffffff;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+        }
+        .course-red-flag-banner {
+            position: absolute;
+            left: 72px;
+            top: 44px;
+            background: rgba(255, 63, 52, 0.92);
+            color: #ffffff;
+            border: 1px solid #ff9f9f;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 800;
+            z-index: 7;
+            pointer-events: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+        }
+        .course-red-flag-banner.hidden {
+            display: none;
+        }
+        .course-abort-banner {
+            position: absolute;
+            left: 72px;
+            top: 72px;
+            background: rgba(180, 15, 10, 0.96);
+            color: #ffffff;
+            border: 2px solid #ffdd59;
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            z-index: 8;
+            pointer-events: none;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+        }
+        .course-abort-banner.hidden {
+            display: none;
+        }
+        .course-finish-status-banner {
+            position: absolute;
+            left: 72px;
+            top: 102px;
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            z-index: 8;
+            pointer-events: none;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+        }
+        .course-finish-status-banner.hidden {
+            display: none;
+        }
+        .course-finish-status-banner.completed {
+            background: rgba(5, 196, 107, 0.96);
+            color: #12171a;
+            border: 2px solid #ffffff;
+        }
+        .course-finish-status-banner.protest {
+            background: rgba(255, 63, 52, 0.96);
+            color: #ffffff;
+            border: 2px solid #ffdd59;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-controls">
+        <div class="header-group">
+            <span class="role-badge" id="roleBadge">PRÜFERANSICHT</span>
+
+            <label for="viewMode">Ansicht:</label>
+            <select id="viewMode" onchange="setViewMode(this.value)">
+                <option value="examiner" selected>Prüfer</option>
+                <option value="examinee">Prüfling</option>
+            </select>
+
+            <label for="boatCount">Anzahl Boote:</label>
+            <select id="boatCount" onchange="updateBoatCount()">
+                <option value="2">2 Boote</option>
+                <option value="3">3 Boote</option>
+                <option value="4">4 Boote</option>
+                <option value="5">5 Boote</option>
+                <option value="6" selected>6 Boote</option>
+                <option value="7">7 Boote</option>
+                <option value="8">8 Boote</option>
+            </select>
+
+            <label for="raceDistance">Regattastrecke:</label>
+            <select id="raceDistance" onchange="onRaceDistanceChange()">
+                <option value="2000" selected>2000 m</option>
+            </select>
+        </div>
+
+        <div class="header-group">
+            <div class="timer-display" id="raceTimer">00:00.0</div>
+            <div class="boats-aligned-lamp hidden" id="examineeAlignedLamp" aria-label="Status Boote ausgerichtet">
+                <span class="status-bulb red" id="examineeAlignedBulb"></span>
+                <span id="examineeAlignedText">Boote nicht ausgerichtet</span>
+            </div>
+        </div>
+
+        <div class="header-group">
+            <button class="btn-start" onclick="startRace()">▶ Start</button>
+            <button class="btn-pause" onclick="pauseRace()">⏸ Pause</button>
+            <button class="btn-reset" onclick="resetRace()">⏹ Reset</button>
+            <button class="btn-reset-all" onclick="resetAllValues()">↺ Alle Werte zurücksetzen</button>
+        </div>
+    </div>
+
+    <!-- Prüflingsansicht: Fenster WKR-Boot A (inkl. Geschwindigkeit) + Weiße Fahne Backboard / Steuerboard je Boot -->
+    <section class="examinee-panel hidden" id="examineePanel" aria-label="Prüflingssicht WKR-Boot A und Fahnenkommando">
+        <div class="setup-header">
+            <h2 class="setup-title">🚩 Prüflingssicht – WKR-Boot A &amp; Kommando Weiße Fahne</h2>
+            <span class="setup-hint">
+                Regeln Sie die Geschwindigkeit von <strong>WKR-Boot A</strong> (langsamer oder schneller als die Ruderboote) und zeigen Sie den Booten die weiße Fahne Richtung <strong>Backboard (oben)</strong> oder <strong>Steuerboard (unten)</strong>.
+            </span>
+        </div>
+        <div class="examinee-global-actions" aria-label="Allgemeine Prüflingsmittel Rote Flagge und Glocke">
+            <strong style="font-size:12px; color:#f4f7f6;">Allgemeine Signale:</strong>
+            <button type="button" class="btn-red-flag" id="btnGlobalRedFlag" onclick="toggleGlobalRedFlag()">
+                🚩 Rote Flagge: Aus
+            </button>
+            <button type="button" class="btn-bell" id="btnRingBell" onclick="triggerExamineeBell()">
+                🔔 Glocke läuten
+            </button>
+            <button type="button" class="btn-white-athletes-tower" id="btnWhiteAthletesTower" onclick="toggleWhiteFlagAthletesAndTower()">
+                🏳 Weiße Fahne zu Sportlern und Zielturm
+            </button>
+            <button type="button" class="btn-red-flag" id="btnRedAthletesTower" onclick="toggleRedFlagAthletesAndTower()">
+                🚩 Rote Fahne zu Sportlern und zum Zielturm
+            </button>
+            <span class="setup-hint" id="examineeSignalStatusText">Keine allgemeine rote Flagge · Glocke bereit</span>
+        </div>
+
+        <!-- Fenster WKR-Boot A (nur in der Prüflingsansicht sichtbar) -->
+        <div class="wkr-a-bar" id="wkrAWindow" aria-label="Fenster WKR-Boot A Prüfling">
+            <div class="obstacle-controls-group">
+                <span class="obstacle-point-title" style="color: var(--examinee-accent);">🚤 WKR-Boot A:</span>
+                <div class="obstacle-input-inline">
+                    <label for="wkrALane">Bahn</label>
+                    <select id="wkrALane" onchange="updateWkrASettings()">
+                        <option value="1" selected>Bahn 1</option>
+                        <option value="2">Bahn 2</option>
+                        <option value="3">Bahn 3</option>
+                        <option value="4">Bahn 4</option>
+                        <option value="5">Bahn 5</option>
+                        <option value="6">Bahn 6</option>
+                        <option value="7">Bahn 7</option>
+                        <option value="8">Bahn 8</option>
+                    </select>
+                </div>
+                <div class="obstacle-input-inline">
+                    <label for="wkrAPosition">Position in Bahn</label>
+                    <select id="wkrAPosition" onchange="updateWkrASettings()">
+                        <option value="left">Links an der Bojenkette</option>
+                        <option value="center" selected>Mittig</option>
+                        <option value="right">Rechts an der Bojenkette</option>
+                    </select>
+                </div>
+                <div class="wkr-a-speed-box" title="Geschwindigkeit von WKR-Boot A (langsamer oder schneller als Ruderboote)">
+                    <label for="wkrAPaceSlider" style="font-weight:700; color:#d2dae2;">Tempo:</label>
+                    <button type="button" class="btn-step" title="Langsamer (+1s / 500m)" onclick="adjustWkrAPace(1)">-</button>
+                    <input type="range" class="pace-slider" id="wkrAPaceSlider" min="65" max="200" value="105"
+                           style="width:120px;" oninput="setWkrAPace(this.value)">
+                    <button type="button" class="btn-step" title="Schneller (-1s / 500m)" onclick="adjustWkrAPace(-1)">+</button>
+                    <span class="wkr-a-pace-readout" id="wkrAPaceText">01:45 / 500m</span>
+                </div>
+            </div>
+            <div class="wkr-a-badge" id="wkrASummaryBadge">WKR-Boot A: Unterhalb Bahn 8 (Start) · 01:45/500m</div>
+        </div>
+
+        <div class="examinee-grid" id="examineeGrid"></div>
+    </section>
+
+    <!-- Prüferansicht: Szenariostart, Wind, Hindernis & Geschwindigkeitsregelung -->
+    <section class="setup-panel" id="examinerSetupPanel" aria-label="Szenariostart und Geschwindigkeitsregelung Prüfer">
+        <div class="setup-header" style="flex-wrap: nowrap; gap: 8px; overflow-x: auto; align-items: center;">
+            <h2 class="setup-title" style="font-size: 13px; white-space: nowrap;">📋 Szenariostart</h2>
+            <button type="button" class="aligned-toggle-btn" id="btnToggleBoatsAligned" onclick="toggleBoatsAligned()" style="padding: 3px 7px; font-size: 11px; white-space: nowrap;">
+                ⚪ Boote ausgerichtet: Aus
+            </button>
+            <div class="examiner-signal-monitor" id="examinerSignalMonitor" aria-label="Prüfling-Signale für Prüfer" style="padding: 3px 6px; gap: 4px; font-size: 11px; flex-wrap: nowrap; white-space: nowrap;">
+                <strong style="color:#d2dae2;">Prüfling:</strong>
+                <span class="monitor-pill" id="examinerWhiteFlagPill" style="padding: 2px 5px; font-size: 10px;">🏳 Weiße Flagge: Niemand</span>
+                <span class="monitor-pill" id="examinerRedFlagPill" style="padding: 2px 5px; font-size: 10px;">🚩 Rote Flagge: Aus</span>
+                <span class="monitor-pill" id="examinerBellPill" style="padding: 2px 5px; font-size: 10px;">🔔 Glocke: Keine</span>
+                <span class="monitor-pill" id="examinerWhiteAllPill" style="padding: 2px 5px; font-size: 10px;">🏳 Sportler &amp; Zielturm: Aus</span>
+                <span class="monitor-pill" id="examinerRedAllPill" style="padding: 2px 5px; font-size: 10px;">🚩 Sportler &amp; Zielturm: Aus</span>
+            </div>
+            <div class="wind-item" style="gap: 4px; font-size: 11px; white-space: nowrap;">
+                <label for="windDirection" style="font-size: 11px;">Wind:</label>
+                <select id="windDirection" onchange="updateWindSettings()" style="padding: 3px 5px; font-size: 11px;">
+                    <option value="head" selected>Gegenwind (von vorn)</option>
+                    <option value="tail">Rückenwind (von hinten)</option>
+                    <option value="cross-top">Seitenwind von oben (nach unten)</option>
+                    <option value="cross-bottom">Seitenwind von unten (nach oben)</option>
+                    <option value="diag-top-head">Schräg vorn von oben</option>
+                    <option value="diag-bottom-head">Schräg vorn von unten</option>
+                    <option value="diag-top-tail">Schräg hinten von oben</option>
+                    <option value="diag-bottom-tail">Schräg hinten von unten</option>
+                </select>
+            </div>
+            <div class="wind-item" style="gap: 4px; font-size: 11px; white-space: nowrap;">
+                <label for="windStrength" style="font-size: 11px;">Stärke:</label>
+                <input type="range" id="windStrength" min="0" max="12" step="1" value="0" oninput="updateWindSettings()" style="width: 75px;">
+                <span id="windStrengthValue" style="font-family: monospace; font-weight: bold; font-size: 11px; min-width: 74px;">0 Bft (0.0 m/s)</span>
+            </div>
+            <div class="wind-badge" id="windSummaryBadge" style="padding: 3px 7px; font-size: 11px; white-space: nowrap;">Wind: Gegenwind · 0 Bft</div>
+            <span class="setup-hint" id="setupStatusHint" style="display:none;">Startbahn &amp; Start-Meter sind gesperrt. Fahnenbefehle, Seitl./50m, Wind &amp; Tempo sind live verstellbar.</span>
+        </div>
+
+        <!-- Hindernis in der Rennbahn (dicke Linie zwischen zwei Punkten: Bahnnummer & Distanz vom Start) -->
+        <div class="obstacle-bar" aria-label="Hindernis in der Rennbahn">
+            <div class="obstacle-controls-group">
+                <label class="obstacle-toggle-label" for="obstacleEnabled">
+                    <input type="checkbox" id="obstacleEnabled" onchange="updateObstacleSettings()">
+                    <span>Hindernis aktiv</span>
+                </label>
+
+                <div class="obstacle-point-box">
+                    <span class="obstacle-point-title">Punkt 1:</span>
+                    <div class="obstacle-input-inline">
+                        <label for="obsLane1">Bahn</label>
+                        <select id="obsLane1" onchange="updateObstacleSettings()">
+                            <option value="1" selected>Bahn 1</option>
+                            <option value="2">Bahn 2</option>
+                            <option value="3">Bahn 3</option>
+                            <option value="4">Bahn 4</option>
+                            <option value="5">Bahn 5</option>
+                            <option value="6">Bahn 6</option>
+                            <option value="7">Bahn 7</option>
+                            <option value="8">Bahn 8</option>
+                        </select>
+                    </div>
+                    <div class="obstacle-input-inline">
+                        <label for="obsDist1">Distanz (m)</label>
+                        <input type="number" id="obsDist1" value="250" min="0" max="2000" step="10"
+                               oninput="updateObstacleSettings()" onchange="updateObstacleSettings()">
+                    </div>
+                </div>
+
+                <div class="obstacle-point-box">
+                    <span class="obstacle-point-title">Punkt 2:</span>
+                    <div class="obstacle-input-inline">
+                        <label for="obsLane2">Bahn</label>
+                        <select id="obsLane2" onchange="updateObstacleSettings()">
+                            <option value="1">Bahn 1</option>
+                            <option value="2">Bahn 2</option>
+                            <option value="3">Bahn 3</option>
+                            <option value="4" selected>Bahn 4</option>
+                            <option value="5">Bahn 5</option>
+                            <option value="6">Bahn 6</option>
+                            <option value="7">Bahn 7</option>
+                            <option value="8">Bahn 8</option>
+                        </select>
+                    </div>
+                    <div class="obstacle-input-inline">
+                        <label for="obsDist2">Distanz (m)</label>
+                        <input type="number" id="obsDist2" value="500" min="0" max="2000" step="10"
+                               oninput="updateObstacleSettings()" onchange="updateObstacleSettings()">
+                    </div>
+                </div>
+
+                <button type="button" class="btn-secondary-sm" onclick="clearObstacle()">Hindernis ausblenden</button>
+
+                <div class="official-signal-group" aria-label="Signale Seitenrichter und Zielturm">
+                    <span class="obstacle-point-title">Seitenrichter:</span>
+                    <button type="button" class="btn-official-flag" id="btnSideJudgeRed" onclick="toggleSideJudgeFlag('red')">
+                        1.A Rot
+                    </button>
+                    <button type="button" class="btn-official-flag" id="btnSideJudgeWhite" onclick="toggleSideJudgeFlag('white')">
+                        1.B Weiß
+                    </button>
+                    <span class="obstacle-point-title" style="margin-left:4px;">Zielturm:</span>
+                    <button type="button" class="btn-official-flag" id="btnFinishTowerWhite" onclick="toggleFinishTowerWhite()">
+                        Zielturm zeigt weiß
+                    </button>
+                    <button type="button" class="btn-official-flag" id="btnFinishTowerWhiteLight" onclick="toggleFinishTowerWhiteLight()">
+                        💡 Weißes Licht
+                    </button>
+                </div>
+            </div>
+
+            <div class="obstacle-badge inactive" id="obstacleSummaryBadge">Hindernis: Aus · B1 @ 250m → B4 @ 500m</div>
+        </div>
+
+        <div class="setup-grid" id="setupGrid"></div>
+    </section>
+
+    <!-- 2D Regattastrecke -->
+    <div class="course-wrapper">
+        <div class="distance-ruler" id="distanceRuler"></div>
+
+        <div class="race-course" id="raceCourse">
+            <!-- Allgemeine rote Flagge auf der Strecke -->
+            <div class="course-red-flag-banner hidden" id="courseRedFlagBanner">🚩 ROTE FLAGGE AKTIV</div>
+            <div class="course-abort-banner hidden" id="courseAbortBanner">🛑 RENNEN ABGEBROCHEN (Glocke + Rote Flagge)</div>
+            <div class="course-finish-status-banner hidden" id="courseFinishStatusBanner"></div>
+
+            <!-- Gemeinsame Statusübersicht (Ausgerichtet, Prüfling zeigt, Allgemeine Signale) auf dem Regattabildschirm -->
+            <div class="course-status-strip" id="courseStatusStrip" style="position:absolute; right:56px; top:42px; z-index:7; display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-width:calc(100% - 140px);">
+                <div class="boats-aligned-lamp" id="sharedAlignedLamp">
+                    <span class="status-bulb red" id="sharedAlignedBulb"></span>
+                    <span id="sharedAlignedText">Boote nicht ausgerichtet</span>
+                </div>
+                <span class="monitor-pill" id="sharedExaminerRedPill">🚩 Rote Flagge: Aus</span>
+                <span class="monitor-pill" id="sharedExaminerBellPill">🔔 Glocke: Keine</span>
+                <span class="monitor-pill" id="sharedWhiteAllPill">🏳 Sportler &amp; Zielturm: Aus</span>
+                <span class="monitor-pill" id="sharedRedAllPill">🚩 Sportler &amp; Zielturm: Aus</span>
+                <span class="official-flag-overlay hidden" id="sharedSideJudgeFlagBadge"></span>
+                <span class="official-flag-overlay hidden" id="sharedFinishTowerFlagBadge"></span>
+                <span class="official-flag-overlay hidden" id="sharedFinishTowerWhiteLightBadge"></span>
+                <button type="button" class="btn-red-flag" id="sharedBtnRedFlag" onclick="toggleGlobalRedFlag()" style="padding:3px 8px; font-size:11px;">
+                    🚩 Rote Flagge: Aus
+                </button>
+                <button type="button" class="btn-bell" id="sharedBtnBell" onclick="triggerExamineeBell()" style="padding:3px 8px; font-size:11px;">
+                    🔔 Glocke
+                </button>
+                <div class="course-wind-overlay" id="courseWindOverlay" style="position:static; padding:3px 8px;">
+                    <span class="wind-arrow" id="courseWindArrow">⬅</span>
+                    <span id="courseWindText">Wind: Gegenwind · 0 Bft</span>
+                </div>
+            </div>
+
+            <!-- Startturm -->
+            <div class="start-tower-area">
+                <div class="start-tower">
+                    <div class="tower-roof"></div>
+                    <div class="tower-lights">
+                        <div class="light-dot red" id="lightRed"></div>
+                        <div class="light-dot" id="lightGreen"></div>
+                    </div>
+                    <div class="tower-label">STARTTURM</div>
+                </div>
+            </div>
+
+            <!-- Obere Zufahrtsbahn vom Steg zum Start -->
+            <div class="warmup-lane" id="warmupLane">
+                <div class="warmup-centerline" title="6,25 m über Bahn 1"></div>
+                <div class="jetty-dock">STEG / ANLEGER</div>
+                <span class="warmup-text">⬅ Zufahrtsbahn vom Steg zum Start (6,25 m über Bahn 1)</span>
+            </div>
+
+            <!-- Vertikale Start- & Ziellinie -->
+            <div class="start-line"></div>
+            <div class="finish-line"></div>
+
+            <!-- Bahnen 1 bis 8 werden per JS eingefügt -->
+            <div id="lanesContainer"></div>
+
+            <!-- SVG-Overlay für dicke Hindernis-Linie -->
+            <svg class="obstacle-svg-overlay" id="obstacleSvgOverlay" aria-hidden="true">
+                <line id="obstacleLineGlow" x1="0" y1="0" x2="0" y2="0"
+                      stroke="rgba(255, 159, 26, 0.35)" stroke-width="12" stroke-linecap="round" display="none"></line>
+                <line id="obstacleLineMain" x1="0" y1="0" x2="0" y2="0"
+                      stroke="#ff9f1a" stroke-width="6" stroke-linecap="round" display="none"></line>
+                <circle id="obstaclePoint1" cx="0" cy="0" r="5" fill="#ffdd59" stroke="#1e272e" stroke-width="1.5" display="none"></circle>
+                <circle id="obstaclePoint2" cx="0" cy="0" r="5" fill="#ffdd59" stroke="#1e272e" stroke-width="1.5" display="none"></circle>
+            </svg>
+
+            <!-- WKR-Boot A (startet unterhalb der Regattabahn und taucht nach Start hinter den Ruderbooten auf) -->
+            <div class="wkr-a-boat-wrapper" id="wkrABoatWrapper">
+                <div class="wkr-a-label" id="wkrABoatLabel">WKR-Boot A</div>
+                <div class="boat-hull" id="wkrABoatHull" style="background-color: #4bcffa;"></div>
+            </div>
+
+            <!-- Hochfahrendes Boot -->
+            <div class="warmup-boat-wrapper" id="warmupBoatWrapper">
+                <div class="boat-hull point-left" id="warmupBoatHull" style="background-color: #ffdd59;"></div>
+                <div class="warmup-boat-label" id="warmupBoatLabel">Hochfahrendes Boot</div>
+            </div>
+
+            <!-- Freie Fläche unter Bahn 8 für WKR-Boote -->
+            <div class="sandbox-area" id="sandboxArea">
+                <span class="sandbox-title">Freie Fläche (WKR-Bereich): WKR-Boote frei mit der Maus verschieben</span>
+            </div>
+        </div>
+
+        <div class="legend-bar">
+            <span><span class="legend-dot" style="background:#ff3f34; border:1px solid #ffffff;"></span>Bojen: 0–100 m Rot · 100–250 m Weiß · ab 250 m alle 250 m abwechselnd Rot &amp; Weiß</span>
+            <span><span style="color:#ffdd59; font-weight:bold;">|</span> 100 m Streckenmarke</span>
+            <span><span style="display:inline-block; width:14px; height:5px; background:#ff9f1a; border-radius:2px; margin-right:5px; vertical-align:middle;"></span>Hindernislinie</span>
+        </div>
+    </div>
+
+    <script>
+        const TOTAL_LANES = 8;
+        const LANE_WIDTH_METERS = 12.5;
+        const LANE_HEIGHT_PX = 38;
+        const LANES_TOP_PX = 38;
+        const MAX_WKR_A_LATERAL_PER_50M = 12.5;
+
+        const BOAT_COLORS = [
+            '#ff3f34', '#0be881', '#ffdd59', '#00d8d6',
+            '#ff9f1a', '#ef5777', '#a55eea', '#ffffff'
+        ];
+
+        const WIND_DIRECTIONS = {
+            'head': { label: 'Gegenwind', arrow: '⬅', alongFactor: -1, acrossFactor: 0 },
+            'tail': { label: 'Rückenwind', arrow: '➡', alongFactor: 1, acrossFactor: 0 },
+            'cross-top': { label: 'Seitenwind von oben', arrow: '⬇', alongFactor: 0, acrossFactor: 1 },
+            'cross-bottom': { label: 'Seitenwind von unten', arrow: '⬆', alongFactor: 0, acrossFactor: -1 },
+            'diag-top-head': { label: 'Schräg vorn von oben', arrow: '↙', alongFactor: -0.707, acrossFactor: 0.707 },
+            'diag-bottom-head': { label: 'Schräg vorn von unten', arrow: '↖', alongFactor: -0.707, acrossFactor: -0.707 },
+            'diag-top-tail': { label: 'Schräg hinten von oben', arrow: '↘', alongFactor: 0.707, acrossFactor: 0.707 },
+            'diag-bottom-tail': { label: 'Schräg hinten von unten', arrow: '↗', alongFactor: 0.707, acrossFactor: -0.707 }
+        };
+
+        let currentView = 'examiner';
+        let activeBoats = 6;
+        let raceDistance = 2000;
+        let isRunning = false;
+        let hasStarted = false;
+        let elapsedTime = 0;
+        let lastTimestamp = null;
+        let animationFrameId = null;
+
+        let windSettings = {
+            direction: 'head',
+            strengthBft: 0
+        };
+
+        let obstacleSettings = {
+            enabled: false,
+            lane1: 1,
+            dist1: 250,
+            lane2: 4,
+            dist2: 500
+        };
+
+        // WKR-Boot A: startet unterhalb der Regattabahn und taucht nach Start der Ruderboote hinter ihnen auf
+        let wkrABoat = {
+            lane: 1,
+            positionInLane: 'center', // 'left' = links an der Bojenkette (oben), 'center' = mittig, 'right' = rechts an der Bojenkette (unten)
+            paceSeconds: 105,
+            distanceMeters: 0,
+            // Unterhalb der Regattabahn (Sandbox-Bereich) vor dem Start
+            currentMetersFromTop: TOTAL_LANES * LANE_WIDTH_METERS + 2.4,
+            activeLateralPer50m: 0
+        };
+
+        let boatsAligned = false;
+        let sideJudgeFlag = null; // null | 'red' | 'white'
+        let finishTowerWhite = false;
+        let finishTowerWhiteLight = false;
+        let globalRedFlagActive = false;
+        let whiteFlagAthletesAndTowerActive = false;
+        let redFlagAthletesAndTowerActive = false;
+        let bellActiveUntil = 0;
+        let bellArmedForAbort = false;
+        let bellLastRangAt = 0;
+        let raceAborted = false;
+        let bellTimerId = null;
+        let audioCtx = null;
+        let boatsData = [];
+
+        let warmupBoat = {
+            name: 'Hochfahrendes Boot',
+            startMeters: 1800,
+            currentMeters: 1800,
+            paceSeconds: 150,
+            lateralPer50m: 0,
+            heightAboveCourseMeters: 6.25,
+            affectedByWind: false,
+            arrived: false
+        };
+
+        function init() {
+            buildRulerAndGrid();
+            buildCourseLanes();
+            initBoatsAndUI();
+            buildSandboxBoats();
+            updateWindSettings();
+            updateObstacleSettings();
+            updateWkrASettings();
+            updateBoatCount();
+            syncBoatsAlignedUI();
+            syncAllBoatPositionsAndLabels();
+            updateWarmupBoatVisuals();
+            updateLockState();
+        }
+
+        function toggleSideJudgeFlag(color) {
+            sideJudgeFlag = (sideJudgeFlag === color) ? null : color;
+            syncOfficialFlagsUI();
+        }
+
+        function toggleFinishTowerWhite() {
+            finishTowerWhite = !finishTowerWhite;
+            syncOfficialFlagsUI();
+        }
+
+        function toggleFinishTowerWhiteLight() {
+            finishTowerWhiteLight = !finishTowerWhiteLight;
+            syncOfficialFlagsUI();
+        }
+
+        function getFinishTowerCombinationMessage() {
+            if (!finishTowerWhite) return null;
+            if (redFlagAthletesAndTowerActive) {
+                return {
+                    type: 'protest',
+                    text: 'Einspruch beim Regattaausschuss ausstehend'
+                };
+            }
+            if (whiteFlagAthletesAndTowerActive) {
+                return {
+                    type: 'completed',
+                    text: 'Rennen abgeschlossen'
+                };
+            }
+            return null;
+        }
+
+        function syncOfficialFlagsUI() {
+            const btnRed = document.getElementById('btnSideJudgeRed');
+            const btnWhite = document.getElementById('btnSideJudgeWhite');
+            const btnFinish = document.getElementById('btnFinishTowerWhite');
+
+            if (btnRed) {
+                btnRed.classList.toggle('side-red-active', sideJudgeFlag === 'red');
+                btnRed.innerText = sideJudgeFlag === 'red' ? '1.A Rot: AN' : '1.A Rot';
+            }
+            if (btnWhite) {
+                btnWhite.classList.toggle('side-white-active', sideJudgeFlag === 'white');
+                btnWhite.innerText = sideJudgeFlag === 'white' ? '1.B Weiß: AN' : '1.B Weiß';
+            }
+            if (btnFinish) {
+                btnFinish.classList.toggle('finish-white-active', finishTowerWhite);
+                btnFinish.innerText = finishTowerWhite ? 'Zielturm zeigt weiß: AN' : 'Zielturm zeigt weiß';
+            }
+
+            const sBadge = document.getElementById('sharedSideJudgeFlagBadge');
+            if (sBadge) {
+                if (sideJudgeFlag === 'red') {
+                    sBadge.className = 'official-flag-overlay red';
+                    sBadge.innerText = '🚩 Seitenrichter: ROT';
+                } else if (sideJudgeFlag === 'white') {
+                    sBadge.className = 'official-flag-overlay white';
+                    sBadge.innerText = '🏳 Seitenrichter: WEISS';
+                } else {
+                    sBadge.className = 'official-flag-overlay hidden';
+                    sBadge.innerText = '';
+                }
+            }
+
+            const btnFinishLight = document.getElementById('btnFinishTowerWhiteLight');
+            if (btnFinishLight) {
+                btnFinishLight.classList.toggle('finish-white-active', finishTowerWhiteLight);
+                btnFinishLight.innerText = finishTowerWhiteLight
+                    ? '💡 Weißes Licht: AN'
+                    : '💡 Weißes Licht';
+            }
+
+            const fBadge = document.getElementById('sharedFinishTowerFlagBadge');
+            if (fBadge) {
+                if (finishTowerWhite) {
+                    fBadge.className = 'official-flag-overlay white';
+                    fBadge.innerText = '🏳 Zielturm zeigt weiß';
+                } else {
+                    fBadge.className = 'official-flag-overlay hidden';
+                    fBadge.innerText = '';
+                }
+            }
+
+            const fLightBadge = document.getElementById('sharedFinishTowerWhiteLightBadge');
+            if (fLightBadge) {
+                if (finishTowerWhiteLight) {
+                    fLightBadge.className = 'official-flag-overlay white';
+                    fLightBadge.innerText = '💡 Zielturm: Weißes Licht';
+                } else {
+                    fLightBadge.className = 'official-flag-overlay hidden';
+                    fLightBadge.innerText = '';
+                }
+            }
+
+            const comboMsg = getFinishTowerCombinationMessage();
+            const finishBanner = document.getElementById('courseFinishStatusBanner');
+            if (finishBanner) {
+                if (comboMsg) {
+                    finishBanner.className = `course-finish-status-banner ${comboMsg.type}`;
+                    finishBanner.innerText = comboMsg.text;
+                } else {
+                    finishBanner.className = 'course-finish-status-banner hidden';
+                    finishBanner.innerText = '';
+                }
+            }
+        }
+
+        function toggleBoatsAligned() {
+            boatsAligned = !boatsAligned;
+            syncBoatsAlignedUI();
+        }
+
+        function syncBoatsAlignedUI() {
+            const btn = document.getElementById('btnToggleBoatsAligned');
+            if (btn) {
+                btn.classList.toggle('is-aligned', boatsAligned);
+                btn.innerText = boatsAligned
+                    ? '⚪ Boote ausgerichtet: An (Weiß)'
+                    : '🔴 Boote ausgerichtet: Aus (Rot)';
+            }
+
+            const lamp = document.getElementById('examineeAlignedLamp');
+            const bulb = document.getElementById('examineeAlignedBulb');
+            const text = document.getElementById('examineeAlignedText');
+            if (!lamp || !bulb || !text) return;
+
+            lamp.classList.remove('hidden');
+
+            bulb.classList.toggle('white', boatsAligned);
+            bulb.classList.toggle('red', !boatsAligned);
+            text.innerText = boatsAligned ? 'Boote ausgerichtet' : 'Boote nicht ausgerichtet';
+
+            const sBulb = document.getElementById('sharedAlignedBulb');
+            const sText = document.getElementById('sharedAlignedText');
+            if (sBulb && sText) {
+                sBulb.classList.toggle('white', boatsAligned);
+                sBulb.classList.toggle('red', !boatsAligned);
+                sText.innerText = boatsAligned ? 'Boote ausgerichtet' : 'Boote nicht ausgerichtet';
+            }
+        }
+
+        function buildRulerAndGrid() {
+            const ruler = document.getElementById('distanceRuler');
+            const course = document.getElementById('raceCourse');
+            const marks = [0, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000];
+
+            marks.forEach(m => {
+                const pct = (m / 2000) * 100;
+
+                const label = document.createElement('div');
+                label.className = 'dist-marker' + (m === 100 ? ' highlight-100' : '');
+                label.style.left = `${pct}%`;
+                label.innerText = `${m} m`;
+                ruler.appendChild(label);
+
+                if (m > 0 && m < 2000) {
+                    const line = document.createElement('div');
+                    line.className = 'track-grid-line' + (m === 100 ? ' line-100m' : '');
+                    line.style.left = `calc(110px + (100% - 155px) * ${m / 2000})`;
+                    course.appendChild(line);
+                }
+            });
+        }
+
+        function buildCourseLanes() {
+            const lanesContainer = document.getElementById('lanesContainer');
+
+            let buoysHTML = '';
+            const totalBuoys = 40;
+            for (let b = 0; b <= totalBuoys; b++) {
+                const dist = b * 50;
+                let buoyColor = '#ff3f34';
+                if (dist < 100) {
+                    buoyColor = '#ff3f34';
+                } else if (dist < 250) {
+                    buoyColor = '#ffffff';
+                } else {
+                    const step250 = Math.floor((dist - 250) / 250);
+                    buoyColor = (step250 % 2 === 0) ? '#ff3f34' : '#ffffff';
+                }
+                buoysHTML += `<div class="buoy" style="background-color:${buoyColor};" title="${dist} m"></div>`;
+            }
+
+            for (let laneIdx = 0; laneIdx < TOTAL_LANES; laneIdx++) {
+                const laneDiv = document.createElement('div');
+                laneDiv.className = 'lane';
+                laneDiv.id = `lane-${laneIdx}`;
+                laneDiv.innerHTML = `
+                    <div class="lane-number">${laneIdx + 1}</div>
+                    <div class="lane-centerline" title="Bahnmitte"></div>
+                    <div class="buoy-line">${buoysHTML}</div>
+                `;
+                lanesContainer.appendChild(laneDiv);
+            }
+        }
+
+        function initBoatsAndUI() {
+            const setupGrid = document.getElementById('setupGrid');
+            const examineeGrid = document.getElementById('examineeGrid');
+            const raceCourse = document.getElementById('raceCourse');
+
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                boatsData.push({
+                    id: i,
+                    name: `Boot ${i + 1}`,
+                    number: `${i + 1}`,
+                    startLane: i,
+                    startMeters: 0,
+                    scenarioAngleDeg: 0,
+                    lateralPer50m: 0,
+                    affectedByWind: false,
+                    falseStart: false,
+                    // Prüflings-Signal: null | 'port' (Backboard = oben) | 'starboard' (Steuerboard = unten)
+                    flagDirection: null,
+                    // Standard-Wert für "Folgt Fahne" in der Prüfer-Ansicht: Nein (false)
+                    obeysFlagCommand: false,
+                    // Merkt sich, ob das Boot bei gezeigter Fahne tatsächlich gefolgt ist
+                    wasFollowingFlag: false,
+                    // Stop-Befehl (Prüfling) & Gehorsam (Prüfer, Standard: Nein) -> Stopp nach 20 m
+                    stopCommandActive: false,
+                    obeysStopCommand: false,
+                    stopStartMeters: null,
+                    stoppedByCommand: false,
+                    // Bahnwechsel-Befehl (Prüfling: 'port' | 'starboard' | null) & Gehorsam (Prüfer, Standard: Nein) -> 5 m / 50 m
+                    laneChangeDirection: null,
+                    obeysLaneChangeCommand: false,
+                    laneChangeRemainingMeters: 0,
+                    paceSeconds: 105,
+                    distanceCovered: 0,
+                    lateralOffsetMeters: 0,
+                    finished: false,
+                    finishTime: null,
+                    active: true
+                });
+
+                const laneOptionsHTML = Array.from({ length: TOTAL_LANES }, (_, l) =>
+                    `<option value="${l}" ${l === i ? 'selected' : ''}>Bahn ${l + 1}</option>`
+                ).join('');
+
+                const setupCard = document.createElement('div');
+                setupCard.className = 'setup-boat-card';
+                setupCard.id = `setup-card-${i}`;
+                setupCard.style.borderLeftColor = BOAT_COLORS[i];
+                setupCard.innerHTML = `
+                    <div class="setup-card-top">
+                        <span>Boot ${i + 1}</span>
+                        <span class="control-lane-pill" id="setup-lane-badge-${i}">B${i + 1} · 0 m</span>
+                    </div>
+                    <div class="setup-fields">
+                        <div class="setup-field">
+                            <label for="setup-num-${i}">Nr.</label>
+                            <input type="text" id="setup-num-${i}" value="${i + 1}" maxlength="6"
+                                   placeholder="Nr." oninput="updateBoatNumber(${i}, this.value)">
+                        </div>
+                        <div class="setup-field">
+                            <label for="setup-name-${i}">Bootsname</label>
+                            <input type="text" id="setup-name-${i}" value="Boot ${i + 1}" maxlength="30"
+                                   placeholder="Name" oninput="updateBoatName(${i}, this.value)">
+                        </div>
+                        <div class="setup-field">
+                            <label for="setup-lane-${i}">Bahn</label>
+                            <select id="setup-lane-${i}" onchange="updateStartLane(${i}, this.value)">
+                                ${laneOptionsHTML}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setup-fields-secondary">
+                        <div class="setup-field">
+                            <label for="setup-meters-${i}" title="Bereits absolvierte Meter am Szenariostart">Start (m)</label>
+                            <input type="number" id="setup-meters-${i}" value="0" min="0" max="2000" step="10"
+                                   onchange="updateStartMeters(${i}, this.value)" oninput="updateStartMeters(${i}, this.value)">
+                        </div>
+                        <div class="setup-field">
+                            <label for="setup-angle-${i}" title="Startwinkel zur Bahn – wirkt auch auf den seitlichen Versatz pro 50 m">Winkel (°)</label>
+                            <input type="number" id="setup-angle-${i}" value="0" min="-45" max="45" step="1"
+                                   onchange="updateScenarioAngle(${i}, this.value)" oninput="updateScenarioAngle(${i}, this.value)">
+                        </div>
+                        <div class="setup-field">
+                            <label for="setup-lateral-${i}" title="Seitlicher Versatz in Metern pro 50 m Vorwärtsstrecke (12,5 m Bahnbreite)">Seitl./50m</label>
+                            <input type="number" id="setup-lateral-${i}" value="0" min="-25" max="25" step="0.5"
+                                   onchange="updateLateralPer50m(${i}, this.value)" oninput="updateLateralPer50m(${i}, this.value)">
+                        </div>
+                    </div>
+                    <div class="toggle-row">
+                        <label class="toggle-label" for="setup-wind-${i}" title="Legt fest, ob dieses Boot vom Wind beeinflusst wird">
+                            <input type="checkbox" id="setup-wind-${i}" onchange="updateBoatWindInfluence(${i}, this.checked)">
+                            <span>Windeinfluss</span>
+                        </label>
+                        <span class="state-tag off" id="wind-tag-${i}">Aus</span>
+                    </div>
+                    <div class="toggle-row">
+                        <label class="false-start-label" for="setup-falsestart-${i}" title="Boot startet bereits vor Erlöschen des roten Startsignals">
+                            <input type="checkbox" id="setup-falsestart-${i}" onchange="updateBoatFalseStart(${i}, this.checked)">
+                            <span>Fehlstart</span>
+                        </label>
+                        <span class="state-tag off" id="falsestart-tag-${i}">Aus</span>
+                    </div>
+                    <div class="toggle-row" title="Legt fest, ob das Boot den Fahnenbefehlen des Prüflings folgt (1 m / 50 m)">
+                        <span style="font-weight: 600; color: #d2dae2;">Folgt Fahne:</span>
+                        <button type="button" class="btn-obey-toggle obey-no" id="obey-btn-${i}" onclick="toggleBoatObeysFlag(${i})">
+                            Nein
+                        </button>
+                    </div>
+                    <div class="toggle-row" title="Legt fest, ob das Boot dem Stop-Befehl des Prüflings folgt (Stopp nach 20 m)">
+                        <span style="font-weight: 600; color: #d2dae2;">Folgt Stop:</span>
+                        <button type="button" class="btn-obey-toggle obey-no" id="obey-stop-btn-${i}" onclick="toggleBoatObeysStop(${i})">
+                            Nein
+                        </button>
+                    </div>
+                    <div class="toggle-row" title="Legt fest, ob das Boot dem Bahnwechsel-Befehl des Prüflings folgt (5 m / 50 m)">
+                        <span style="font-weight: 600; color: #d2dae2;">Folgt Bahnwechsel:</span>
+                        <button type="button" class="btn-obey-toggle obey-no" id="obey-lane-btn-${i}" onclick="toggleBoatObeysLaneChange(${i})">
+                            Nein
+                        </button>
+                    </div>
+                    <div class="speed-section">
+                        <div class="pace-display" id="pace-text-${i}">01:45 <span>/ 500m</span></div>
+                        <div class="slider-row">
+                            <button class="btn-step" title="Langsamer (+1s)" onclick="adjustPace(${i}, 1)">-</button>
+                            <input type="range" class="pace-slider" id="slider-${i}" min="75" max="180" value="105" oninput="setPace(${i}, this.value)">
+                            <button class="btn-step" title="Schneller (-1s)" onclick="adjustPace(${i}, -1)">+</button>
+                        </div>
+                        <div class="telemetry">
+                            <span id="dist-${i}">0 m</span>
+                            <span id="lat-telemetry-${i}">0.0m (0.0/50m)</span>
+                            <span id="status-${i}">Bereit</span>
+                        </div>
+                    </div>
+                `;
+                setupGrid.appendChild(setupCard);
+
+                const examCard = document.createElement('div');
+                examCard.className = 'examinee-boat-card';
+                examCard.id = `examinee-card-${i}`;
+                examCard.style.borderLeftColor = BOAT_COLORS[i];
+                examCard.innerHTML = `
+                    <div class="examinee-card-head">
+                        <span id="examinee-boat-title-${i}">Boot ${i + 1}</span>
+                        <span class="flag-signal-pill" id="examinee-flag-pill-${i}">Kein Signal</span>
+                    </div>
+                    <div class="flag-btn-row">
+                        <button type="button" class="btn-flag" id="btn-flag-port-${i}" onclick="setExamineeFlag(${i}, 'port')" title="Weiße Fahne: Backboard (oben)">
+                            🏳 Backboard ↑
+                        </button>
+                        <button type="button" class="btn-flag" id="btn-flag-stbd-${i}" onclick="setExamineeFlag(${i}, 'starboard')" title="Weiße Fahne: Steuerboard (unten)">
+                            🏳 Steuerboard ↓
+                        </button>
+                        <button type="button" class="btn-flag clear" id="btn-flag-clear-${i}" onclick="setExamineeFlag(${i}, null)" title="Signal weiße Fahne aufheben">
+                            Aufheben
+                        </button>
+                    </div>
+                    <div class="cmd-subrow">
+                        <button type="button" class="btn-cmd" id="btn-cmd-stop-${i}" onclick="toggleExamineeStop(${i})" title="Befehl Stop an dieses Boot (Stopp nach 20 m bei Gehorsam)">
+                            🛑 Stop
+                        </button>
+                        <button type="button" class="btn-cmd" id="btn-cmd-release-stop-${i}" onclick="clearExamineeStop(${i})" title="Stop-Befehl lösen">
+                            ▶ Weiter
+                        </button>
+                    </div>
+                    <div class="cmd-subrow">
+                        <button type="button" class="btn-cmd" id="btn-cmd-lane-port-${i}" onclick="setExamineeLaneChange(${i}, 'port')" title="Bahnwechsel Backboard / oben (5 m / 50 m bei Gehorsam)">
+                            ⇄ Backboard ↑
+                        </button>
+                        <button type="button" class="btn-cmd" id="btn-cmd-lane-stbd-${i}" onclick="setExamineeLaneChange(${i}, 'starboard')" title="Bahnwechsel Steuerboard / unten (5 m / 50 m bei Gehorsam)">
+                            ⇄ Steuerboard ↓
+                        </button>
+                    </div>
+                    <div class="cmd-mini-status">
+                        <span id="exam-stop-info-${i}">Stop: Aus</span>
+                        <span id="exam-lane-info-${i}">Bahn: Aus</span>
+                    </div>
+                `;
+                examineeGrid.appendChild(examCard);
+
+                const boatWrapper = document.createElement('div');
+                boatWrapper.className = 'boat-wrapper';
+                boatWrapper.id = `boat-${i}`;
+                boatWrapper.innerHTML = `
+                    <div class="boat-label" id="boat-label-${i}">
+                        <span class="boat-num-badge" id="boat-num-${i}">#${i + 1}</span>
+                        <span id="boat-name-${i}">Boot ${i + 1}</span>
+                        <span class="flag-indicator" id="boat-flag-badge-${i}" style="display:none;"></span>
+                        <span class="badge-stop" id="boat-stop-badge-${i}" style="display:none;">STOP</span>
+                        <span class="badge-lane" id="boat-lane-badge-${i}" style="display:none;"></span>
+                    </div>
+                    <div class="boat-hull" id="boat-hull-${i}" style="background-color: ${BOAT_COLORS[i]};"></div>
+                `;
+                raceCourse.appendChild(boatWrapper);
+            }
+
+            const warmupCard = document.createElement('div');
+            warmupCard.className = 'setup-boat-card warmup-card';
+            warmupCard.id = 'setup-card-warmup';
+            warmupCard.innerHTML = `
+                <div class="setup-card-top">
+                    <span>Hochfahrendes Boot</span>
+                    <span class="control-lane-pill warmup-pill" id="warmup-pos-badge">+6,25 m · 1800 m</span>
+                </div>
+                <div class="setup-fields-warmup">
+                    <div class="setup-field">
+                        <label for="warmup-start-meters" title="Startposition auf der Strecke (fährt Richtung 0 m)">Start-Pos (m)</label>
+                        <input type="number" id="warmup-start-meters" value="1800" min="0" max="2000" step="10"
+                               onchange="updateWarmupStartMeters(this.value)" oninput="updateWarmupStartMeters(this.value)">
+                    </div>
+                    <div class="setup-field">
+                        <label for="warmup-lateral" title="Seitliche Bewegung in Metern pro 50 m (+ nach oben, - Richtung Bahn 1)">Seitl./50m</label>
+                        <input type="number" id="warmup-lateral" value="0" min="-25" max="25" step="0.5"
+                               onchange="updateWarmupLateral(this.value)" oninput="updateWarmupLateral(this.value)">
+                    </div>
+                </div>
+                <div class="toggle-row">
+                    <label class="toggle-label" for="warmup-wind" title="Legt fest, ob das hochfahrende Boot vom Wind beeinflusst wird">
+                        <input type="checkbox" id="warmup-wind" onchange="updateWarmupWindInfluence(this.checked)">
+                        <span>Windeinfluss</span>
+                    </label>
+                    <span class="state-tag off" id="warmup-wind-tag">Aus</span>
+                </div>
+                <div class="speed-section">
+                    <div class="pace-display warmup-pace" id="warmup-pace-text">02:30 <span>/ 500m</span></div>
+                    <div class="slider-row">
+                        <button class="btn-step" title="Langsamer (+1s)" onclick="adjustWarmupPace(1)">-</button>
+                        <input type="range" class="pace-slider" id="warmup-slider" min="120" max="240" value="150" oninput="setWarmupPace(this.value)">
+                        <button class="btn-step" title="Schneller (-1s, max. 02:00)" onclick="adjustWarmupPace(-1)">+</button>
+                    </div>
+                    <div class="telemetry">
+                        <span id="warmup-dist-tel">1800 m</span>
+                        <span id="warmup-lat-tel">+6.25m</span>
+                        <span id="warmup-status-tel">Bereit</span>
+                    </div>
+                </div>
+            `;
+            setupGrid.appendChild(warmupCard);
+        }
+
+        function setViewMode(mode) {
+            currentView = mode;
+            const badge = document.getElementById('roleBadge');
+            const setupPanel = document.getElementById('examinerSetupPanel');
+            const examineePanel = document.getElementById('examineePanel');
+
+            if (mode === 'examiner') {
+                badge.innerText = 'PRÜFERANSICHT';
+                badge.classList.remove('examinee');
+                setupPanel.classList.remove('hidden');
+                examineePanel.classList.add('hidden');
+            } else {
+                badge.innerText = 'PRÜFLINGSANSICHT';
+                badge.classList.add('examinee');
+                setupPanel.classList.add('hidden');
+                examineePanel.classList.remove('hidden');
+            }
+            syncBoatsAlignedUI();
+            updateObstacleVisuals();
+        }
+
+        function setExamineeFlag(index, direction) {
+            const boat = boatsData[index];
+            const prevDirection = boat.flagDirection;
+
+            if (direction !== null) {
+                boat.flagDirection = direction;
+                boat.wasFollowingFlag = Boolean(boat.obeysFlagCommand);
+            } else {
+                // Signal weiße Fahne wird aufgehoben
+                boat.flagDirection = null;
+                if (prevDirection !== null && boat.wasFollowingFlag) {
+                    // Prüfer hatte "Folgt Fahne" mit "Ja" angegeben -> "seitl. pro 50 m" auf 0 setzen (Wind bleibt unbeeinflusst)
+                    boat.lateralPer50m = 0;
+                    boat.scenarioAngleDeg = 0;
+                    document.getElementById(`setup-lateral-${index}`).value = '0';
+                    document.getElementById(`setup-angle-${index}`).value = '0';
+                }
+                boat.wasFollowingFlag = false;
+            }
+
+            syncExamineeBoatUI(index);
+            syncExamineeSignalsUI();
+            updateBoatVisuals(index);
+        }
+
+        function toggleBoatObeysFlag(index) {
+            const boat = boatsData[index];
+            boat.obeysFlagCommand = !boat.obeysFlagCommand;
+            if (boat.flagDirection !== null) {
+                boat.wasFollowingFlag = boat.obeysFlagCommand;
+            }
+            syncBoatObeyButtonUI(index);
+            updateBoatVisuals(index);
+        }
+
+        function syncBoatObeyButtonUI(index) {
+            const boat = boatsData[index];
+
+            const flagBtn = document.getElementById(`obey-btn-${index}`);
+            if (boat.obeysFlagCommand) {
+                flagBtn.innerText = 'Ja (1m/50m)';
+                flagBtn.classList.remove('obey-no');
+                flagBtn.classList.add('obey-yes');
+            } else {
+                flagBtn.innerText = 'Nein';
+                flagBtn.classList.remove('obey-yes');
+                flagBtn.classList.add('obey-no');
+            }
+
+            const stopBtn = document.getElementById(`obey-stop-btn-${index}`);
+            if (boat.obeysStopCommand) {
+                stopBtn.innerText = 'Ja (20m)';
+                stopBtn.classList.remove('obey-no');
+                stopBtn.classList.add('obey-yes');
+            } else {
+                stopBtn.innerText = 'Nein';
+                stopBtn.classList.remove('obey-yes');
+                stopBtn.classList.add('obey-no');
+            }
+
+            const laneBtn = document.getElementById(`obey-lane-btn-${index}`);
+            if (boat.obeysLaneChangeCommand) {
+                laneBtn.innerText = 'Ja (5m/50m)';
+                laneBtn.classList.remove('obey-no');
+                laneBtn.classList.add('obey-yes');
+            } else {
+                laneBtn.innerText = 'Nein';
+                laneBtn.classList.remove('obey-yes');
+                laneBtn.classList.add('obey-no');
+            }
+        }
+
+        function toggleExamineeStop(index) {
+            const boat = boatsData[index];
+            if (!boat.stopCommandActive) {
+                boat.stopCommandActive = true;
+                boat.stoppedByCommand = false;
+                boat.stopStartMeters = boat.distanceCovered;
+            } else {
+                boat.stopCommandActive = false;
+                boat.stopStartMeters = null;
+                boat.stoppedByCommand = false;
+            }
+            syncExamineeBoatUI(index);
+            refreshBoatStatusLabel(index);
+            updateBoatVisuals(index);
+        }
+
+        function clearExamineeStop(index) {
+            const boat = boatsData[index];
+            boat.stopCommandActive = false;
+            boat.stopStartMeters = null;
+            boat.stoppedByCommand = false;
+            syncExamineeBoatUI(index);
+            refreshBoatStatusLabel(index);
+            updateBoatVisuals(index);
+        }
+
+        function toggleBoatObeysStop(index) {
+            const boat = boatsData[index];
+            boat.obeysStopCommand = !boat.obeysStopCommand;
+            if (boat.stopCommandActive && boat.obeysStopCommand && boat.stopStartMeters === null) {
+                boat.stopStartMeters = boat.distanceCovered;
+            }
+            if (!boat.obeysStopCommand) {
+                boat.stoppedByCommand = false;
+            }
+            syncBoatObeyButtonUI(index);
+            refreshBoatStatusLabel(index);
+            updateBoatVisuals(index);
+        }
+
+        function setExamineeLaneChange(index, direction) {
+            const boat = boatsData[index];
+            if (boat.laneChangeDirection === direction) {
+                boat.laneChangeDirection = null;
+                boat.laneChangeRemainingMeters = 0;
+            } else {
+                boat.laneChangeDirection = direction;
+                boat.laneChangeRemainingMeters = LANE_WIDTH_METERS;
+            }
+            syncExamineeBoatUI(index);
+            refreshBoatStatusLabel(index);
+            updateBoatVisuals(index);
+        }
+
+        function toggleBoatObeysLaneChange(index) {
+            const boat = boatsData[index];
+            boat.obeysLaneChangeCommand = !boat.obeysLaneChangeCommand;
+            if (boat.obeysLaneChangeCommand && boat.laneChangeDirection !== null && boat.laneChangeRemainingMeters <= 0) {
+                boat.laneChangeRemainingMeters = LANE_WIDTH_METERS;
+            }
+            syncBoatObeyButtonUI(index);
+            refreshBoatStatusLabel(index);
+            updateBoatVisuals(index);
+        }
+
+        function syncExamineeBoatUI(index) {
+            const boat = boatsData[index];
+            document.getElementById(`examinee-boat-title-${index}`).innerText =
+                `${boat.number ? '#' + boat.number + ' ' : ''}${boat.name} (Bahn ${boat.startLane + 1})`;
+
+            const pill = document.getElementById(`examinee-flag-pill-${index}`);
+            const portBtn = document.getElementById(`btn-flag-port-${index}`);
+            const stbdBtn = document.getElementById(`btn-flag-stbd-${index}`);
+            const flagBadge = document.getElementById(`boat-flag-badge-${index}`);
+
+            portBtn.classList.toggle('selected-port', boat.flagDirection === 'port');
+            stbdBtn.classList.toggle('selected-stbd', boat.flagDirection === 'starboard');
+
+            if (boat.flagDirection === 'port') {
+                pill.innerText = '🏳 Backboard (oben)';
+                pill.classList.add('active');
+                flagBadge.innerText = '🏳 ↑ BB';
+                flagBadge.style.display = 'inline-flex';
+            } else if (boat.flagDirection === 'starboard') {
+                pill.innerText = '🏳 Steuerboard (unten)';
+                pill.classList.add('active');
+                flagBadge.innerText = '🏳 ↓ STB';
+                flagBadge.style.display = 'inline-flex';
+            } else {
+                pill.innerText = 'Kein Signal';
+                pill.classList.remove('active');
+                flagBadge.innerText = '';
+                flagBadge.style.display = 'none';
+            }
+
+            const stopBtn = document.getElementById(`btn-cmd-stop-${index}`);
+            const stopBadge = document.getElementById(`boat-stop-badge-${index}`);
+            const stopInfo = document.getElementById(`exam-stop-info-${index}`);
+            stopBtn.classList.toggle('stop-active', boat.stopCommandActive);
+            if (boat.stopCommandActive) {
+                stopBadge.style.display = 'inline-flex';
+                stopBadge.innerText = boat.stoppedByCommand ? 'GESTOPPT' : 'STOP';
+                const rem = (boat.obeysStopCommand && boat.stopStartMeters !== null)
+                    ? Math.max(0, 20 - (boat.distanceCovered - boat.stopStartMeters)).toFixed(1) + 'm'
+                    : (boat.obeysStopCommand ? '20.0m' : 'Nein');
+                stopInfo.innerText = `Stop: An (${rem})`;
+            } else {
+                stopBadge.style.display = 'none';
+                stopInfo.innerText = 'Stop: Aus';
+            }
+
+            const lanePortBtn = document.getElementById(`btn-cmd-lane-port-${index}`);
+            const laneStbdBtn = document.getElementById(`btn-cmd-lane-stbd-${index}`);
+            const laneBadge = document.getElementById(`boat-lane-badge-${index}`);
+            const laneInfo = document.getElementById(`exam-lane-info-${index}`);
+            lanePortBtn.classList.toggle('lane-active-port', boat.laneChangeDirection === 'port');
+            laneStbdBtn.classList.toggle('lane-active-stbd', boat.laneChangeDirection === 'starboard');
+
+            if (boat.laneChangeDirection === 'port') {
+                laneBadge.style.display = 'inline-flex';
+                laneBadge.style.background = '#4bcffa';
+                laneBadge.innerText = '⇄ ↑ BB';
+                laneInfo.innerText = `Bahn: ↑ BB (${boat.laneChangeRemainingMeters.toFixed(1)}m)`;
+            } else if (boat.laneChangeDirection === 'starboard') {
+                laneBadge.style.display = 'inline-flex';
+                laneBadge.style.background = '#ffdd59';
+                laneBadge.innerText = '⇄ ↓ STB';
+                laneInfo.innerText = `Bahn: ↓ STB (${boat.laneChangeRemainingMeters.toFixed(1)}m)`;
+            } else {
+                laneBadge.style.display = 'none';
+                laneInfo.innerText = 'Bahn: Aus';
+            }
+        }
+
+        // WKR-Boot A Steuerung: Bahn (1..8), Position in Bahn ('left' | 'center' | 'right') & Tempo
+        function getTargetMetersFromTopForWkrA(laneNumber1Based, positionInLane) {
+            const laneIdx = Math.max(0, Math.min(TOTAL_LANES - 1, (laneNumber1Based || 1) - 1));
+            const laneTopMeters = laneIdx * LANE_WIDTH_METERS;
+            if (positionInLane === 'left') {
+                return laneTopMeters + 0.8;
+            }
+            if (positionInLane === 'right') {
+                return laneTopMeters + LANE_WIDTH_METERS - 0.8;
+            }
+            return laneTopMeters + 0.5 * LANE_WIDTH_METERS;
+        }
+
+        function setWkrAPace(seconds) {
+            const clamped = Math.max(65, Math.min(200, parseInt(seconds, 10) || 105));
+            wkrABoat.paceSeconds = clamped;
+            document.getElementById('wkrAPaceSlider').value = String(clamped);
+            document.getElementById('wkrAPaceText').innerText = `${formatPace(clamped)} / 500m`;
+            updateWkrABadge();
+        }
+
+        function adjustWkrAPace(deltaSeconds) {
+            setWkrAPace(wkrABoat.paceSeconds + deltaSeconds);
+        }
+
+        function updateWkrABadge() {
+            const posLabelMap = {
+                left: 'Links an der Bojenkette',
+                center: 'Mittig',
+                right: 'Rechts an der Bojenkette'
+            };
+            const phaseText = (hasStarted || isRunning)
+                ? `Bahn ${wkrABoat.lane} · ${posLabelMap[wkrABoat.positionInLane] || 'Mittig'}`
+                : 'Unterhalb Bahn 8 (Start)';
+            document.getElementById('wkrASummaryBadge').innerText =
+                `WKR-Boot A: ${phaseText} · ${formatPace(wkrABoat.paceSeconds)}/500m`;
+        }
+
+        function updateWkrASettings() {
+            const lane = Math.max(1, Math.min(TOTAL_LANES, parseInt(document.getElementById('wkrALane').value, 10) || 1));
+            const pos = document.getElementById('wkrAPosition').value || 'center';
+            wkrABoat.lane = lane;
+            wkrABoat.positionInLane = pos;
+
+            if (!hasStarted && !isRunning) {
+                wkrABoat.currentMetersFromTop = TOTAL_LANES * LANE_WIDTH_METERS + 2.4;
+                wkrABoat.activeLateralPer50m = 0;
+            }
+
+            updateWkrABadge();
+            updateWkrABoatVisuals();
+        }
+
+        function updateWkrABoatVisuals() {
+            const courseWidth = document.getElementById('raceCourse').clientWidth;
+            const startX = 110;
+            const finishX = courseWidth - 45;
+            const trackWidth = finishX - startX;
+
+            const currentX = startX + (wkrABoat.distanceMeters / 2000) * trackWidth;
+            const pxPerMeter = LANE_HEIGHT_PX / LANE_WIDTH_METERS;
+            const maxBottomMeters = TOTAL_LANES * LANE_WIDTH_METERS + 4.8;
+            const clampedMetersFromTop = Math.max(0.4, Math.min(maxBottomMeters, wkrABoat.currentMetersFromTop));
+            const topPx = LANES_TOP_PX + (clampedMetersFromTop * pxPerMeter) - 5;
+
+            const tiltDeg = Math.max(-45, Math.min(45, Math.atan2(wkrABoat.activeLateralPer50m, 50) * (180 / Math.PI)));
+
+            const wrapper = document.getElementById('wkrABoatWrapper');
+            wrapper.style.left = `${currentX}px`;
+            wrapper.style.top = `${topPx.toFixed(1)}px`;
+
+            const hull = document.getElementById('wkrABoatHull');
+            hull.style.transform = `rotate(${tiltDeg.toFixed(1)}deg)`;
+        }
+
+        function updateWindSettings() {
+            const dirKey = document.getElementById('windDirection').value;
+            const bft = parseInt(document.getElementById('windStrength').value, 10) || 0;
+            windSettings.direction = dirKey;
+            windSettings.strengthBft = bft;
+
+            const dirInfo = WIND_DIRECTIONS[dirKey] || WIND_DIRECTIONS['head'];
+            const approxMs = (bft * 1.8).toFixed(1);
+            const summary = `Wind: ${dirInfo.label} · ${bft} Bft (${approxMs} m/s)`;
+
+            document.getElementById('windStrengthValue').innerText = `${bft} Bft (${approxMs} m/s)`;
+            document.getElementById('windSummaryBadge').innerText = summary;
+            document.getElementById('courseWindText').innerText = summary;
+            document.getElementById('courseWindArrow').innerText = dirInfo.arrow;
+            updateAllBoatVisuals();
+        }
+
+        function updateObstacleSettings() {
+            const enabled = Boolean(document.getElementById('obstacleEnabled').checked);
+            const lane1 = Math.max(1, Math.min(TOTAL_LANES, parseInt(document.getElementById('obsLane1').value, 10) || 1));
+            const lane2 = Math.max(1, Math.min(TOTAL_LANES, parseInt(document.getElementById('obsLane2').value, 10) || 4));
+
+            const rawD1 = parseFloat(document.getElementById('obsDist1').value);
+            const rawD2 = parseFloat(document.getElementById('obsDist2').value);
+            const dist1 = Number.isNaN(rawD1) ? 0 : Math.max(0, Math.min(2000, rawD1));
+            const dist2 = Number.isNaN(rawD2) ? 0 : Math.max(0, Math.min(2000, rawD2));
+
+            obstacleSettings = { enabled, lane1, dist1, lane2, dist2 };
+
+            const badge = document.getElementById('obstacleSummaryBadge');
+            const summaryText = `Hindernis: ${enabled ? 'Aktiv' : 'Aus'} · B${lane1} @ ${dist1}m → B${lane2} @ ${dist2}m`;
+            badge.innerText = summaryText;
+            badge.classList.toggle('inactive', !enabled);
+
+            updateObstacleVisuals();
+        }
+
+        function clearObstacle() {
+            document.getElementById('obstacleEnabled').checked = false;
+            updateObstacleSettings();
+        }
+
+        function getXForDistanceMeters(meters) {
+            const courseWidth = document.getElementById('raceCourse').clientWidth;
+            const startX = 110;
+            const finishX = courseWidth - 45;
+            const trackWidth = finishX - startX;
+            const clampedMeters = Math.max(0, Math.min(2000, meters));
+            return startX + (clampedMeters / 2000) * trackWidth;
+        }
+
+        function getYForLaneCenter(laneNumber1Based) {
+            const laneIdx = Math.max(0, Math.min(TOTAL_LANES - 1, (laneNumber1Based || 1) - 1));
+            return LANES_TOP_PX + (laneIdx + 0.5) * LANE_HEIGHT_PX;
+        }
+
+        function updateObstacleVisuals() {
+            const lineGlow = document.getElementById('obstacleLineGlow');
+            const lineMain = document.getElementById('obstacleLineMain');
+            const pt1 = document.getElementById('obstaclePoint1');
+            const pt2 = document.getElementById('obstaclePoint2');
+
+            if (!obstacleSettings.enabled) {
+                lineGlow.setAttribute('display', 'none');
+                lineMain.setAttribute('display', 'none');
+                pt1.setAttribute('display', 'none');
+                pt2.setAttribute('display', 'none');
+                return;
+            }
+
+            const x1 = getXForDistanceMeters(obstacleSettings.dist1);
+            const y1 = getYForLaneCenter(obstacleSettings.lane1);
+            const x2 = getXForDistanceMeters(obstacleSettings.dist2);
+            const y2 = getYForLaneCenter(obstacleSettings.lane2);
+
+            [lineGlow, lineMain].forEach(el => {
+                el.setAttribute('x1', x1.toFixed(1));
+                el.setAttribute('y1', y1.toFixed(1));
+                el.setAttribute('x2', x2.toFixed(1));
+                el.setAttribute('y2', y2.toFixed(1));
+                el.removeAttribute('display');
+            });
+
+            pt1.setAttribute('cx', x1.toFixed(1));
+            pt1.setAttribute('cy', y1.toFixed(1));
+            pt1.removeAttribute('display');
+
+            pt2.setAttribute('cx', x2.toFixed(1));
+            pt2.setAttribute('cy', y2.toFixed(1));
+            pt2.removeAttribute('display');
+        }
+
+        function updateBoatWindInfluence(index, isAffected) {
+            boatsData[index].affectedByWind = Boolean(isAffected);
+            const tag = document.getElementById(`wind-tag-${index}`);
+            tag.innerText = isAffected ? 'Aktiv' : 'Aus';
+            tag.classList.toggle('on', isAffected);
+            tag.classList.toggle('off', !isAffected);
+            updateBoatVisuals(index);
+        }
+
+        function updateBoatFalseStart(index, isFalseStart) {
+            boatsData[index].falseStart = Boolean(isFalseStart);
+            const tag = document.getElementById(`falsestart-tag-${index}`);
+            tag.innerText = isFalseStart ? 'Aktiv' : 'Aus';
+            tag.classList.toggle('danger-on', isFalseStart);
+            tag.classList.toggle('off', !isFalseStart);
+            if (!hasStarted && !isRunning) {
+                refreshBoatStatusLabel(index);
+            }
+        }
+
+        function refreshBoatStatusLabel(index) {
+            const boat = boatsData[index];
+            const statusEl = document.getElementById(`status-${index}`);
+            if (raceAborted && !boat.finished) {
+                statusEl.innerHTML = `<strong style="color:#ff6b6b;">Rennen abgebrochen</strong>`;
+                return;
+            }
+            if (boat.finished) {
+                statusEl.innerHTML = `<strong style="color:#0be881;">Ziel: ${formatRaceTime(boat.finishTime || 0)}</strong>`;
+                return;
+            }
+            if (!hasStarted && !isRunning) {
+                if (boat.falseStart) {
+                    statusEl.innerHTML = `<strong style="color:#ff6b6b;">Frühstart!</strong>`;
+                } else {
+                    statusEl.innerText = boat.startMeters > 0 ? `Start bei ${boat.startMeters} m` : 'Bereit';
+                }
+                return;
+            }
+            if (boat.stoppedByCommand) {
+                statusEl.innerHTML = `<strong style="color:#ff6b6b;">Gestoppt (20m)</strong>`;
+            } else if (boat.stopCommandActive && boat.obeysStopCommand) {
+                const rem = boat.stopStartMeters !== null
+                    ? Math.max(0, 20 - (boat.distanceCovered - boat.stopStartMeters)).toFixed(0)
+                    : '20';
+                statusEl.innerHTML = `<strong style="color:#ff8a80;">Stopp in ${rem}m</strong>`;
+            } else if (boat.falseStart) {
+                statusEl.innerHTML = `<strong style="color:#ff6b6b;">Fehlstart</strong>`;
+            } else if (boat.laneChangeDirection && boat.obeysLaneChangeCommand) {
+                statusEl.innerText = 'Bahnwechsel...';
+            } else {
+                statusEl.innerText = 'Fährt...';
+            }
+        }
+
+        function updateWarmupWindInfluence(isAffected) {
+            warmupBoat.affectedByWind = Boolean(isAffected);
+            const tag = document.getElementById('warmup-wind-tag');
+            tag.innerText = isAffected ? 'Aktiv' : 'Aus';
+            tag.classList.toggle('on', isAffected);
+            tag.classList.toggle('off', !isAffected);
+            updateWarmupBoatVisuals();
+        }
+
+        function getWindAlongAdjustmentMps(boat) {
+            if (!boat.affectedByWind || windSettings.strengthBft === 0) return 0;
+            const dirInfo = WIND_DIRECTIONS[windSettings.direction] || WIND_DIRECTIONS['head'];
+            return dirInfo.alongFactor * (windSettings.strengthBft * 0.045);
+        }
+
+        function getWindLateralPer50m(boat) {
+            if (!boat.affectedByWind || windSettings.strengthBft === 0) return 0;
+            const dirInfo = WIND_DIRECTIONS[windSettings.direction] || WIND_DIRECTIONS['head'];
+            return dirInfo.acrossFactor * (windSettings.strengthBft * 0.5);
+        }
+
+        function getAngleLateralPerMeter(boat) {
+            const rad = (boat.scenarioAngleDeg || 0) * (Math.PI / 180);
+            return Math.tan(rad);
+        }
+
+        // Verhalten bei gezeigter / aufgehobener weißer Fahne:
+        // - Wenn weiße Fahne gezeigt wird:
+        //   * Folgt das Boot ("Ja"): seitlicher Versatz / 50m = 1 m / 50m in gezeigte Richtung (Backboard = oben = -1; Steuerboard = unten = +1).
+        //   * Folgt das Boot nicht ("Nein"): seitlicher Versatz / 50m bewegt sich mit dem vom Prüfer voreingestellten Wert (inkl. Winkel & Wind).
+        // - Wenn weiße Fahne aufgehoben wird:
+        //   * War "Folgt Fahne" auf "Ja", wurde boat.lateralPer50m auf 0 gesetzt; Wind bleibt unbeeinflusst.
+        function getEffectiveLateralPer50m(boat) {
+            if (boat.stoppedByCommand) {
+                return 0;
+            }
+            if (boat.laneChangeDirection !== null && boat.obeysLaneChangeCommand && boat.laneChangeRemainingMeters > 0) {
+                return boat.laneChangeDirection === 'port' ? -5 : 5;
+            }
+            const anglePer50m = 50 * getAngleLateralPerMeter(boat);
+            const baseAndWindPer50m = boat.lateralPer50m + anglePer50m + getWindLateralPer50m(boat);
+
+            if (boat.flagDirection !== null && boat.obeysFlagCommand) {
+                return boat.flagDirection === 'port' ? -1 : 1;
+            }
+            return baseAndWindPer50m;
+        }
+
+        /* Steuerung für das "Hochfahrende Boot" */
+        function updateWarmupStartMeters(val) {
+            const parsed = parseFloat(val);
+            const clamped = Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(2000, parsed));
+            warmupBoat.startMeters = clamped;
+            document.getElementById('warmup-start-meters').value = String(clamped);
+
+            if (!hasStarted && !isRunning) {
+                warmupBoat.currentMeters = clamped;
+                warmupBoat.heightAboveCourseMeters = 6.25;
+                warmupBoat.arrived = clamped <= 0;
+                updateWarmupBoatVisuals();
+            }
+        }
+
+        function updateWarmupLateral(val) {
+            const parsed = parseFloat(val);
+            const clamped = Number.isNaN(parsed) ? 0 : Math.max(-25, Math.min(25, parsed));
+            warmupBoat.lateralPer50m = clamped;
+            document.getElementById('warmup-lateral').value = String(clamped);
+
+            if (!hasStarted && !isRunning) {
+                warmupBoat.heightAboveCourseMeters = 6.25;
+            }
+            updateWarmupBoatVisuals();
+        }
+
+        function setWarmupPace(seconds) {
+            const clamped = Math.max(120, Math.min(240, parseInt(seconds, 10) || 150));
+            warmupBoat.paceSeconds = clamped;
+            document.getElementById('warmup-slider').value = String(clamped);
+            document.getElementById('warmup-pace-text').innerHTML = `${formatPace(clamped)} <span>/ 500m</span>`;
+        }
+
+        function adjustWarmupPace(deltaSeconds) {
+            setWarmupPace(warmupBoat.paceSeconds + deltaSeconds);
+        }
+
+        function updateWarmupBoatVisuals() {
+            const courseWidth = document.getElementById('raceCourse').clientWidth;
+            const zeroMetersX = 110;
+            const twoThousandMetersX = courseWidth - 45;
+            const full2000mPixels = twoThousandMetersX - zeroMetersX;
+
+            const progressOn2000m = warmupBoat.currentMeters / 2000;
+            const currentX = zeroMetersX + (progressOn2000m * full2000mPixels);
+
+            const pxPerMeter = LANE_HEIGHT_PX / LANE_WIDTH_METERS;
+            const courseTopBoundaryY = LANES_TOP_PX;
+            const topPx = courseTopBoundaryY - (warmupBoat.heightAboveCourseMeters * pxPerMeter) - 5;
+
+            const dirInfo = WIND_DIRECTIONS[windSettings.direction] || WIND_DIRECTIONS['head'];
+            const windAcross = (warmupBoat.affectedByWind && windSettings.strengthBft > 0)
+                ? -dirInfo.acrossFactor * (windSettings.strengthBft * 0.5)
+                : 0;
+            const effectiveLat = warmupBoat.lateralPer50m + windAcross;
+            const tiltDeg = Math.max(-45, Math.min(45, -Math.atan2(effectiveLat, 50) * (180 / Math.PI)));
+
+            const wrapper = document.getElementById('warmupBoatWrapper');
+            wrapper.style.left = `${currentX}px`;
+            wrapper.style.top = `${topPx.toFixed(1)}px`;
+
+            const hull = document.getElementById('warmupBoatHull');
+            hull.style.transform = `rotate(${tiltDeg.toFixed(1)}deg)`;
+
+            const hText = `${warmupBoat.heightAboveCourseMeters >= 0 ? '+' : ''}${warmupBoat.heightAboveCourseMeters.toFixed(2)}m`;
+            document.getElementById('warmup-pos-badge').innerText = `${hText} · ${Math.floor(warmupBoat.currentMeters)} m`;
+            document.getElementById('warmup-dist-tel').innerText = `${Math.floor(warmupBoat.currentMeters)} m`;
+            document.getElementById('warmup-lat-tel').innerText = hText;
+        }
+
+        function updateBoatName(index, newName) {
+            const trimmed = newName.trim();
+            boatsData[index].name = trimmed || `Boot ${index + 1}`;
+            refreshBoatLabels(index);
+            syncExamineeBoatUI(index);
+            syncExamineeSignalsUI();
+        }
+
+        function updateBoatNumber(index, newNum) {
+            boatsData[index].number = newNum.trim();
+            refreshBoatLabels(index);
+            syncExamineeBoatUI(index);
+            syncExamineeSignalsUI();
+        }
+
+        function refreshBoatLabels(index) {
+            const boat = boatsData[index];
+            const numText = boat.number ? `#${boat.number}` : '';
+            document.getElementById(`boat-num-${index}`).innerText = numText;
+            document.getElementById(`boat-num-${index}`).style.display = numText ? 'inline' : 'none';
+            document.getElementById(`boat-name-${index}`).innerText = boat.name;
+        }
+
+        function updateStartLane(index, targetLaneVal) {
+            if (hasStarted || isRunning) {
+                document.getElementById(`setup-lane-${index}`).value = String(boatsData[index].startLane);
+                return;
+            }
+
+            const newLane = parseInt(targetLaneVal, 10);
+            const oldLane = boatsData[index].startLane;
+            if (newLane === oldLane) return;
+
+            const occupantIdx = boatsData.findIndex((b, idx) => idx !== index && b.active && b.startLane === newLane);
+            if (occupantIdx !== -1) {
+                boatsData[occupantIdx].startLane = oldLane;
+                document.getElementById(`setup-lane-${occupantIdx}`).value = String(oldLane);
+            }
+
+            boatsData[index].startLane = newLane;
+            syncAllBoatPositionsAndLabels();
+        }
+
+        function updateStartMeters(index, val) {
+            const parsed = parseFloat(val);
+            const clamped = Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(raceDistance, parsed));
+            boatsData[index].startMeters = clamped;
+            document.getElementById(`setup-meters-${index}`).value = String(clamped);
+
+            if (!hasStarted && !isRunning) {
+                boatsData[index].distanceCovered = clamped;
+                boatsData[index].finished = clamped >= raceDistance;
+                document.getElementById(`setup-lane-badge-${index}`).innerText =
+                    `B${boatsData[index].startLane + 1} · ${clamped} m`;
+                updateBoatVisuals(index);
+            }
+        }
+
+        function updateScenarioAngle(index, val) {
+            const parsed = parseFloat(val);
+            const clamped = Number.isNaN(parsed) ? 0 : Math.max(-45, Math.min(45, parsed));
+            boatsData[index].scenarioAngleDeg = clamped;
+            document.getElementById(`setup-angle-${index}`).value = String(clamped);
+
+            if (!hasStarted && !isRunning) {
+                boatsData[index].lateralOffsetMeters = 0;
+            }
+            updateBoatVisuals(index);
+        }
+
+        function updateLateralPer50m(index, val) {
+            const parsed = parseFloat(val);
+            const clamped = Number.isNaN(parsed) ? 0 : Math.max(-25, Math.min(25, parsed));
+            boatsData[index].lateralPer50m = clamped;
+            document.getElementById(`setup-lateral-${index}`).value = String(clamped);
+
+            if (!hasStarted && !isRunning) {
+                boatsData[index].lateralOffsetMeters = 0;
+            }
+            updateBoatVisuals(index);
+        }
+
+        function onRaceDistanceChange() {
+            raceDistance = 2000;
+            document.getElementById('raceDistance').value = '2000';
+            resetRace();
+        }
+
+        function syncAllBoatPositionsAndLabels() {
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                document.getElementById(`setup-lane-${i}`).value = String(boat.startLane);
+                document.getElementById(`setup-lane-badge-${i}`).innerText =
+                    `B${boat.startLane + 1} · ${boat.startMeters} m`;
+                refreshBoatLabels(i);
+                syncExamineeBoatUI(i);
+                syncBoatObeyButtonUI(i);
+            }
+            updateAllBoatVisuals();
+        }
+
+        function updateAllBoatVisuals() {
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                updateBoatVisuals(i);
+            }
+            updateWkrABoatVisuals();
+            updateWarmupBoatVisuals();
+            updateObstacleVisuals();
+        }
+
+        function updateBoatVisuals(index) {
+            const boat = boatsData[index];
+            const courseWidth = document.getElementById('raceCourse').clientWidth;
+            const startX = 65;
+            const finishX = courseWidth - 90;
+            const full2000mPixels = finishX - startX;
+
+            const progressOn2000m = boat.distanceCovered / 2000;
+            const currentX = startX + (progressOn2000m * full2000mPixels);
+
+            const startLaneCenterMeters = (boat.startLane + 0.5) * LANE_WIDTH_METERS;
+            const currentCenterMeters = Math.max(
+                0,
+                Math.min(TOTAL_LANES * LANE_WIDTH_METERS, startLaneCenterMeters + boat.lateralOffsetMeters)
+            );
+            const pxPerMeter = LANE_HEIGHT_PX / LANE_WIDTH_METERS;
+            const topPx = LANES_TOP_PX + (currentCenterMeters * pxPerMeter) - 5;
+
+            const effectiveLateralPer50m = getEffectiveLateralPer50m(boat);
+            const driftTiltDeg = Math.atan2(effectiveLateralPer50m, 50) * (180 / Math.PI);
+            const totalAngleDeg = Math.max(-45, Math.min(45, hasStarted || isRunning ? driftTiltDeg : boat.scenarioAngleDeg));
+
+            const boatEl = document.getElementById(`boat-${index}`);
+            boatEl.style.left = `${currentX}px`;
+            boatEl.style.top = `${topPx.toFixed(1)}px`;
+
+            const hullEl = document.getElementById(`boat-hull-${index}`);
+            hullEl.style.transform = `rotate(${totalAngleDeg.toFixed(1)}deg)`;
+
+            document.getElementById(`dist-${index}`).innerText = `${Math.floor(boat.distanceCovered)} m`;
+            const latSign = boat.lateralOffsetMeters > 0.05 ? '+' : '';
+            const per50Sign = effectiveLateralPer50m > 0.05 ? '+' : '';
+            document.getElementById(`lat-telemetry-${index}`).innerText =
+                `${latSign}${boat.lateralOffsetMeters.toFixed(1)}m (${per50Sign}${effectiveLateralPer50m.toFixed(1)}/50m)`;
+        }
+
+        function updateLockState() {
+            const locked = hasStarted || isRunning;
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                document.getElementById(`setup-lane-${i}`).disabled = locked;
+                document.getElementById(`setup-meters-${i}`).disabled = locked;
+                document.getElementById(`setup-angle-${i}`).disabled = locked;
+                document.getElementById(`setup-lateral-${i}`).disabled = false;
+            }
+            document.getElementById('warmup-start-meters').disabled = locked;
+            document.getElementById('warmup-lateral').disabled = false;
+
+            const hint = document.getElementById('setupStatusHint');
+            hint.innerText = locked
+                ? 'Startbahn & Start-Meter sind gesperrt. Fahnenbefehle, Seitl./50m, Wind & Tempo sind live verstellbar.'
+                : 'Regattastrecke: 2000 m. Anzahl Boote & Bahnen bleiben bei „Alle Werte zurücksetzen“ erhalten.';
+        }
+
+        function buildSandboxBoats() {
+            const sandbox = document.getElementById('sandboxArea');
+
+            // WKR-Boot A startet unterhalb der Regattabahn und taucht nach Start hinter den Ruderbooten auf
+            const wkrBoats = [
+                { label: 'WKR-Boot B', color: '#0be881', x: 240, y: 34 },
+                { label: 'WKR-Boot C', color: '#00d8d6', x: 410, y: 34 },
+                { label: 'WKR-Boot D', color: '#ff9f1a', x: 580, y: 34 }
+            ];
+
+            wkrBoats.forEach(b => {
+                const el = createDraggableBoat(b.label, b.color, b.x, b.y, false);
+                sandbox.appendChild(el);
+            });
+        }
+
+        function createDraggableBoat(label, color, startX, startY, pointLeft) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'draggable-boat';
+            wrapper.style.left = `${startX}px`;
+            wrapper.style.top = `${startY}px`;
+
+            const hullStyle = pointLeft
+                ? `background-color: ${color}; border-radius: 85% 40% 40% 85%;`
+                : `background-color: ${color};`;
+
+            wrapper.innerHTML = `
+                <span class="draggable-tag">${label}</span>
+                <div class="boat-hull" style="${hullStyle}"></div>
+            `;
+
+            let isDragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            wrapper.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                offsetX = e.clientX - wrapper.offsetLeft;
+                offsetY = e.clientY - wrapper.offsetTop;
+                wrapper.style.zIndex = 50;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const parent = wrapper.parentElement;
+                let newX = e.clientX - offsetX;
+                let newY = e.clientY - offsetY;
+
+                newX = Math.max(0, Math.min(parent.clientWidth - wrapper.offsetWidth, newX));
+                newY = Math.max(0, Math.min(parent.clientHeight - wrapper.offsetHeight, newY));
+
+                wrapper.style.left = `${newX}px`;
+                wrapper.style.top = `${newY}px`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    wrapper.style.zIndex = 10;
+                }
+            });
+
+            wrapper.addEventListener('dblclick', () => {
+                const hull = wrapper.querySelector('.boat-hull');
+                if (hull.style.borderRadius.startsWith('85%')) {
+                    hull.style.borderRadius = '40% 85% 85% 40%';
+                } else {
+                    hull.style.borderRadius = '85% 40% 40% 85%';
+                }
+            });
+
+            return wrapper;
+        }
+
+        function formatPace(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = Math.floor(totalSeconds % 60);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function formatRaceTime(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = (totalSeconds % 60).toFixed(1);
+            return `${String(mins).padStart(2, '0')}:${secs.padStart(4, '0')}`;
+        }
+
+        function updateBoatCount() {
+            activeBoats = parseInt(document.getElementById('boatCount').value, 10);
+
+            const usedLanes = new Set();
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const isActive = i < activeBoats;
+                boatsData[i].active = isActive;
+
+                if (isActive) {
+                    if (usedLanes.has(boatsData[i].startLane)) {
+                        for (let l = 0; l < TOTAL_LANES; l++) {
+                            if (!usedLanes.has(l)) {
+                                boatsData[i].startLane = l;
+                                document.getElementById(`setup-lane-${i}`).value = String(l);
+                                break;
+                            }
+                        }
+                    }
+                    usedLanes.add(boatsData[i].startLane);
+                }
+
+                document.getElementById(`boat-${i}`).style.display = isActive ? 'flex' : 'none';
+                document.getElementById(`setup-card-${i}`).classList.toggle('inactive', !isActive);
+                document.getElementById(`examinee-card-${i}`).classList.toggle('inactive', !isActive);
+            }
+
+            syncAllBoatPositionsAndLabels();
+            syncExamineeSignalsUI();
+            resetRace();
+        }
+
+        function setPace(index, seconds) {
+            boatsData[index].paceSeconds = parseInt(seconds, 10);
+            document.getElementById(`slider-${index}`).value = String(boatsData[index].paceSeconds);
+            document.getElementById(`pace-text-${index}`).innerHTML = `${formatPace(boatsData[index].paceSeconds)} <span>/ 500m</span>`;
+        }
+
+        function adjustPace(index, deltaSeconds) {
+            let newPace = boatsData[index].paceSeconds + deltaSeconds;
+            if (newPace < 75) newPace = 75;
+            if (newPace > 180) newPace = 180;
+            setPace(index, newPace);
+        }
+
+        function startRace() {
+            if (isRunning || raceAborted) return;
+            isRunning = true;
+            hasStarted = true;
+            updateLockState();
+            updateWkrABadge();
+            document.getElementById('lightRed').classList.remove('red');
+            document.getElementById('lightGreen').classList.add('green');
+
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                if (boat.active && boat.falseStart && !boat.finished) {
+                    const jumpMeters = 8;
+                    const deltaMeters = Math.min(raceDistance - boat.distanceCovered, jumpMeters);
+                    boat.distanceCovered += deltaMeters;
+                    const totalLateralPer50m = getEffectiveLateralPer50m(boat);
+                    const startLaneCenterMeters = (boat.startLane + 0.5) * LANE_WIDTH_METERS;
+                    const minOffset = -startLaneCenterMeters;
+                    const maxOffset = (TOTAL_LANES * LANE_WIDTH_METERS) - startLaneCenterMeters;
+                    boat.lateralOffsetMeters = Math.max(
+                        minOffset,
+                        Math.min(maxOffset, boat.lateralOffsetMeters + (deltaMeters / 50) * totalLateralPer50m)
+                    );
+                    if (boat.distanceCovered >= raceDistance) {
+                        boat.distanceCovered = raceDistance;
+                        boat.finished = true;
+                        boat.finishTime = 0;
+                    }
+                    updateBoatVisuals(i);
+                }
+                if (boat.active) {
+                    refreshBoatStatusLabel(i);
+                }
+            }
+
+            lastTimestamp = performance.now();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function pauseRace() {
+            isRunning = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        }
+
+        function resetRace() {
+            pauseRace();
+            hasStarted = false;
+            raceAborted = false;
+            bellArmedForAbort = false;
+            bellLastRangAt = 0;
+            updateLockState();
+            raceDistance = 2000;
+            document.getElementById('raceDistance').value = '2000';
+            elapsedTime = 0;
+            document.getElementById('raceTimer').innerText = "00:00.0";
+            document.getElementById('lightRed').classList.add('red');
+            document.getElementById('lightGreen').classList.remove('green');
+
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                const startM = Math.max(0, Math.min(raceDistance, boat.startMeters || 0));
+                boat.distanceCovered = startM;
+                boat.lateralOffsetMeters = 0;
+                boat.finished = startM >= raceDistance;
+                boat.finishTime = null;
+                boat.stoppedByCommand = false;
+                boat.stopStartMeters = boat.stopCommandActive ? startM : null;
+                boat.laneChangeRemainingMeters = boat.laneChangeDirection ? LANE_WIDTH_METERS : 0;
+                syncExamineeBoatUI(i);
+
+                updateBoatVisuals(i);
+                document.getElementById(`setup-lane-badge-${i}`).innerText =
+                    `B${boat.startLane + 1} · ${startM} m`;
+
+                if (boat.finished) {
+                    document.getElementById(`status-${i}`).innerHTML = `<strong style="color:#0be881;">Ziel erreicht</strong>`;
+                } else {
+                    refreshBoatStatusLabel(i);
+                }
+            }
+
+            wkrABoat.distanceMeters = 0;
+            wkrABoat.currentMetersFromTop = TOTAL_LANES * LANE_WIDTH_METERS + 2.4;
+            wkrABoat.activeLateralPer50m = 0;
+            updateWkrABadge();
+            updateWkrABoatVisuals();
+
+            warmupBoat.currentMeters = warmupBoat.startMeters;
+            warmupBoat.heightAboveCourseMeters = 6.25;
+            warmupBoat.arrived = warmupBoat.startMeters <= 0;
+            document.getElementById('warmup-status-tel').innerText = warmupBoat.arrived ? 'Am Start' : 'Bereit';
+            updateWarmupBoatVisuals();
+            updateObstacleVisuals();
+        }
+
+        // Setzt alle Werte auf Standard zurück – behält aber "Anzahl Boote" und die zugeteilten Bahnen bei
+        function resetAllValues() {
+            pauseRace();
+            hasStarted = false;
+
+            raceDistance = 2000;
+            document.getElementById('raceDistance').value = '2000';
+
+            document.getElementById('wkrALane').value = '1';
+            document.getElementById('wkrAPosition').value = 'center';
+            wkrABoat.lane = 1;
+            wkrABoat.positionInLane = 'center';
+            setWkrAPace(105);
+            updateWkrASettings();
+
+            document.getElementById('windDirection').value = 'head';
+            document.getElementById('windStrength').value = '0';
+            updateWindSettings();
+
+            document.getElementById('obstacleEnabled').checked = false;
+            document.getElementById('obsLane1').value = '1';
+            document.getElementById('obsDist1').value = '250';
+            document.getElementById('obsLane2').value = '4';
+            document.getElementById('obsDist2').value = '500';
+            updateObstacleSettings();
+
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                const preservedLane = boat.startLane;
+                const preservedActive = boat.active;
+
+                boat.name = `Boot ${i + 1}`;
+                boat.number = `${i + 1}`;
+                boat.startLane = preservedLane;
+                boat.startMeters = 0;
+                boat.scenarioAngleDeg = 0;
+                boat.lateralPer50m = 0;
+                boat.affectedByWind = false;
+                boat.falseStart = false;
+                boat.flagDirection = null;
+                boat.obeysFlagCommand = false;
+                boat.wasFollowingFlag = false;
+                boat.stopCommandActive = false;
+                boat.obeysStopCommand = false;
+                boat.stopStartMeters = null;
+                boat.stoppedByCommand = false;
+                boat.laneChangeDirection = null;
+                boat.obeysLaneChangeCommand = false;
+                boat.laneChangeRemainingMeters = 0;
+                boat.paceSeconds = 105;
+                boat.distanceCovered = 0;
+                boat.lateralOffsetMeters = 0;
+                boat.finished = false;
+                boat.finishTime = null;
+                boat.active = preservedActive;
+
+                document.getElementById(`setup-num-${i}`).value = boat.number;
+                document.getElementById(`setup-name-${i}`).value = boat.name;
+                document.getElementById(`setup-lane-${i}`).value = String(preservedLane);
+                document.getElementById(`setup-meters-${i}`).value = '0';
+                document.getElementById(`setup-meters-${i}`).max = '2000';
+                document.getElementById(`setup-angle-${i}`).value = '0';
+                document.getElementById(`setup-lateral-${i}`).value = '0';
+                document.getElementById(`setup-wind-${i}`).checked = false;
+                updateBoatWindInfluence(i, false);
+                document.getElementById(`setup-falsestart-${i}`).checked = false;
+                updateBoatFalseStart(i, false);
+                syncBoatObeyButtonUI(i);
+                syncExamineeBoatUI(i);
+                setPace(i, 105);
+
+                document.getElementById(`boat-${i}`).style.display = preservedActive ? 'flex' : 'none';
+                document.getElementById(`setup-card-${i}`).classList.toggle('inactive', !preservedActive);
+                document.getElementById(`examinee-card-${i}`).classList.toggle('inactive', !preservedActive);
+            }
+
+            warmupBoat.name = 'Hochfahrendes Boot';
+            warmupBoat.startMeters = 1800;
+            warmupBoat.currentMeters = 1800;
+            warmupBoat.paceSeconds = 150;
+            warmupBoat.lateralPer50m = 0;
+            warmupBoat.heightAboveCourseMeters = 6.25;
+            warmupBoat.affectedByWind = false;
+            warmupBoat.arrived = false;
+
+            document.getElementById('warmup-start-meters').value = '1800';
+            document.getElementById('warmup-lateral').value = '0';
+            document.getElementById('warmup-wind').checked = false;
+            updateWarmupWindInfluence(false);
+            setWarmupPace(150);
+
+            syncAllBoatPositionsAndLabels();
+            resetRace();
+        }
+
+        function gameLoop(timestamp) {
+            if (!isRunning) return;
+
+            const deltaTime = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+            elapsedTime += deltaTime;
+
+            document.getElementById('raceTimer').innerText = formatRaceTime(elapsedTime);
+
+            let allFinished = true;
+
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                if (!boat.active) continue;
+
+                if (!boat.finished) {
+                    allFinished = false;
+                    const baseSpeedMps = 500 / boat.paceSeconds;
+                    const windAlongAdjust = getWindAlongAdjustmentMps(boat);
+                    let effectiveSpeedMps = Math.max(0.5, baseSpeedMps + windAlongAdjust);
+
+                    if (boat.stopCommandActive && boat.obeysStopCommand) {
+                        if (boat.stopStartMeters === null) {
+                            boat.stopStartMeters = boat.distanceCovered;
+                        }
+                        const remStop = 20 - (boat.distanceCovered - boat.stopStartMeters);
+                        if (remStop <= 0.01) {
+                            boat.stoppedByCommand = true;
+                            effectiveSpeedMps = 0;
+                        } else {
+                            boat.stoppedByCommand = false;
+                            effectiveSpeedMps = Math.min(effectiveSpeedMps, remStop / Math.max(deltaTime, 0.016));
+                        }
+                    } else {
+                        boat.stoppedByCommand = false;
+                    }
+
+                    const deltaMeters = boat.stoppedByCommand
+                        ? 0
+                        : Math.min(raceDistance - boat.distanceCovered, effectiveSpeedMps * deltaTime);
+                    boat.distanceCovered += deltaMeters;
+
+                    if (boat.stopCommandActive && boat.obeysStopCommand && boat.stopStartMeters !== null) {
+                        if ((boat.distanceCovered - boat.stopStartMeters) >= 19.99) {
+                            boat.stoppedByCommand = true;
+                        }
+                    }
+
+                    const startLaneCenterMeters = (boat.startLane + 0.5) * LANE_WIDTH_METERS;
+                    const minOffset = -startLaneCenterMeters;
+                    const maxOffset = (TOTAL_LANES * LANE_WIDTH_METERS) - startLaneCenterMeters;
+
+                    if (!boat.stoppedByCommand) {
+                        if (boat.laneChangeDirection !== null && boat.obeysLaneChangeCommand && boat.laneChangeRemainingMeters > 0) {
+                            const dirSign = boat.laneChangeDirection === 'port' ? -1 : 1;
+                            const stepLat = Math.min(boat.laneChangeRemainingMeters, (deltaMeters / 50) * 5);
+                            const prevOffset = boat.lateralOffsetMeters;
+                            const nextOffset = Math.max(minOffset, Math.min(maxOffset, prevOffset + dirSign * stepLat));
+                            const actualLat = Math.abs(nextOffset - prevOffset);
+                            boat.lateralOffsetMeters = nextOffset;
+                            boat.laneChangeRemainingMeters = Math.max(0, boat.laneChangeRemainingMeters - actualLat);
+                            if (boat.laneChangeRemainingMeters <= 0.001) {
+                                boat.laneChangeRemainingMeters = 0;
+                                boat.laneChangeDirection = null;
+                            }
+                        } else {
+                            const totalLateralPer50m = getEffectiveLateralPer50m(boat);
+                            const deltaLateralMeters = (deltaMeters / 50) * totalLateralPer50m;
+                            boat.lateralOffsetMeters = Math.max(
+                                minOffset,
+                                Math.min(maxOffset, boat.lateralOffsetMeters + deltaLateralMeters)
+                            );
+                        }
+                    }
+
+                    syncExamineeBoatUI(i);
+
+                    if (boat.distanceCovered >= raceDistance) {
+                        boat.distanceCovered = raceDistance;
+                        boat.finished = true;
+                        boat.finishTime = elapsedTime;
+                        document.getElementById(`status-${i}`).innerHTML = `<strong style="color:#0be881;">Ziel: ${formatRaceTime(boat.finishTime)}</strong>`;
+                    } else {
+                        refreshBoatStatusLabel(i);
+                    }
+
+                    updateBoatVisuals(i);
+                }
+            }
+
+            // WKR-Boot A bewegt sich nach Start der Ruderboote mit gewähltem Tempo und wechselt seitlich (max. 12,5 m / 50 m)
+            if (wkrABoat.distanceMeters < raceDistance) {
+                const wkrASpeedMps = 500 / wkrABoat.paceSeconds;
+                const deltaWkrAMeters = Math.min(raceDistance - wkrABoat.distanceMeters, wkrASpeedMps * deltaTime);
+                wkrABoat.distanceMeters += deltaWkrAMeters;
+
+                const targetMetersFromTop = getTargetMetersFromTopForWkrA(wkrABoat.lane, wkrABoat.positionInLane);
+                const diffMeters = targetMetersFromTop - wkrABoat.currentMetersFromTop;
+                const maxStepMeters = (deltaWkrAMeters / 50) * MAX_WKR_A_LATERAL_PER_50M;
+
+                if (Math.abs(diffMeters) > 0.001 && deltaWkrAMeters > 0) {
+                    const appliedStep = Math.sign(diffMeters) * Math.min(Math.abs(diffMeters), maxStepMeters);
+                    wkrABoat.currentMetersFromTop += appliedStep;
+                    wkrABoat.activeLateralPer50m = (appliedStep / deltaWkrAMeters) * 50;
+                } else {
+                    wkrABoat.currentMetersFromTop = targetMetersFromTop;
+                    wkrABoat.activeLateralPer50m = 0;
+                }
+
+                updateWkrABoatVisuals();
+            }
+
+            if (!warmupBoat.arrived) {
+                allFinished = false;
+                const baseWarmupMps = 500 / warmupBoat.paceSeconds;
+                const windAlongWarmup = -getWindAlongAdjustmentMps(warmupBoat);
+                const effectiveWarmupMps = Math.max(0.4, baseWarmupMps + windAlongWarmup);
+                const deltaWarmupMeters = effectiveWarmupMps * deltaTime;
+
+                warmupBoat.currentMeters -= deltaWarmupMeters;
+
+                const dirInfo = WIND_DIRECTIONS[windSettings.direction] || WIND_DIRECTIONS['head'];
+                const windLatWarmup = (warmupBoat.affectedByWind && windSettings.strengthBft > 0)
+                    ? -dirInfo.acrossFactor * (windSettings.strengthBft * 0.5)
+                    : 0;
+                const totalLatWarmupPer50m = warmupBoat.lateralPer50m + windLatWarmup;
+
+                warmupBoat.heightAboveCourseMeters += (deltaWarmupMeters / 50) * totalLatWarmupPer50m;
+                warmupBoat.heightAboveCourseMeters = Math.max(-100, Math.min(12.5, warmupBoat.heightAboveCourseMeters));
+
+                if (warmupBoat.currentMeters <= 0) {
+                    warmupBoat.currentMeters = 0;
+                    warmupBoat.arrived = true;
+                    document.getElementById('warmup-status-tel').innerHTML = `<strong style="color:#ffdd59;">Am Start</strong>`;
+                } else {
+                    document.getElementById('warmup-status-tel').innerText = 'Fährt hoch...';
+                }
+
+                updateWarmupBoatVisuals();
+            }
+
+            if (allFinished) {
+                isRunning = false;
+            } else {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        window.addEventListener('resize', updateAllBoatVisuals);
+
+        function playBellSound() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                if (!audioCtx) {
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const now = audioCtx.currentTime;
+                [880, 1318.5, 1760].forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = idx === 0 ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.14 : 0.06, now + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 1.0);
+                });
+            } catch (_) {
+                // Audio optional falls Browser blockiert
+            }
+        }
+
+        function checkBellThenRedFlagAbort() {
+            const now = performance.now();
+            const withinWindow = bellArmedForAbort && (now - bellLastRangAt <= 12000);
+            if (withinWindow) {
+                bellArmedForAbort = false;
+                abortRaceByExamineeSignal();
+            }
+        }
+
+        function abortRaceByExamineeSignal() {
+            raceAborted = true;
+            isRunning = false;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                if (boat && boat.active && !boat.finished) {
+                    refreshBoatStatusLabel(i);
+                    updateBoatVisuals(i);
+                }
+            }
+            syncExamineeSignalsUI();
+        }
+
+        function toggleGlobalRedFlag() {
+            const nextState = !globalRedFlagActive;
+            globalRedFlagActive = nextState;
+            if (nextState) {
+                checkBellThenRedFlagAbort();
+            }
+            syncExamineeSignalsUI();
+        }
+
+        function toggleWhiteFlagAthletesAndTower() {
+            whiteFlagAthletesAndTowerActive = !whiteFlagAthletesAndTowerActive;
+            syncExamineeSignalsUI();
+            syncOfficialFlagsUI();
+        }
+
+        function toggleRedFlagAthletesAndTower() {
+            const nextState = !redFlagAthletesAndTowerActive;
+            redFlagAthletesAndTowerActive = nextState;
+            if (nextState) {
+                checkBellThenRedFlagAbort();
+            }
+            syncExamineeSignalsUI();
+            syncOfficialFlagsUI();
+        }
+
+        function triggerExamineeBell() {
+            const now = performance.now();
+            bellActiveUntil = now + 2500;
+            bellArmedForAbort = true;
+            bellLastRangAt = now;
+            playBellSound();
+            syncExamineeSignalsUI();
+            if (bellTimerId) {
+                clearTimeout(bellTimerId);
+            }
+            bellTimerId = setTimeout(() => {
+                bellTimerId = null;
+                syncExamineeSignalsUI();
+            }, 2550);
+        }
+
+        function syncExamineeSignalsUI() {
+            const whiteFlagItems = [];
+            for (let i = 0; i < TOTAL_LANES; i++) {
+                const boat = boatsData[i];
+                if (boat && boat.active && boat.flagDirection) {
+                    const label = boat.number ? `#${boat.number} ${boat.name}` : boat.name;
+                    const dirShort = boat.flagDirection === 'port' ? 'BB ↑' : 'STB ↓';
+                    whiteFlagItems.push(`${label} (${dirShort})`);
+                }
+            }
+            const exWhitePill = document.getElementById('examinerWhiteFlagPill');
+            if (exWhitePill) {
+                const hasWhite = whiteFlagItems.length > 0;
+                exWhitePill.classList.toggle('white-active', hasWhite);
+                exWhitePill.innerText = hasWhite
+                    ? `🏳 Weiße Flagge: ${whiteFlagItems.join(', ')}`
+                    : '🏳 Weiße Flagge: Niemand';
+            }
+
+            const redBtn = document.getElementById('btnGlobalRedFlag');
+            if (redBtn) {
+                redBtn.classList.toggle('active', globalRedFlagActive);
+                redBtn.innerText = globalRedFlagActive ? '🚩 Rote Flagge: AN' : '🚩 Rote Flagge: Aus';
+            }
+
+            const bellBtn = document.getElementById('btnRingBell');
+            const isBellRinging = performance.now() < bellActiveUntil;
+            if (bellBtn) {
+                bellBtn.classList.toggle('ringing', isBellRinging);
+                bellBtn.innerText = isBellRinging ? '🔔 Glocke läutet...' : '🔔 Glocke läuten';
+            }
+
+            const statusText = document.getElementById('examineeSignalStatusText');
+            if (statusText) {
+                const parts = [];
+                parts.push(globalRedFlagActive ? 'Rote Flagge aktiv' : 'Keine allgemeine rote Flagge');
+                parts.push(isBellRinging ? 'Glocke geläutet' : 'Glocke bereit');
+                if (whiteFlagAthletesAndTowerActive) parts.push('Weiße Fahne (Sportler & Zielturm) AN');
+                if (redFlagAthletesAndTowerActive) parts.push('Rote Fahne (Sportler & Zielturm) AN');
+                if (raceAborted) parts.push('RENNEN ABGEBROCHEN');
+                statusText.innerText = parts.join(' · ');
+            }
+
+            const banner = document.getElementById('courseRedFlagBanner');
+            if (banner) {
+                banner.classList.toggle('hidden', !(globalRedFlagActive || redFlagAthletesAndTowerActive));
+            }
+            const abortBanner = document.getElementById('courseAbortBanner');
+            if (abortBanner) {
+                abortBanner.classList.toggle('hidden', !raceAborted);
+            }
+
+            const exRedPill = document.getElementById('examinerRedFlagPill');
+            if (exRedPill) {
+                exRedPill.classList.toggle('red-active', globalRedFlagActive);
+                exRedPill.innerText = globalRedFlagActive ? '🚩 Rote Flagge: AN' : '🚩 Rote Flagge: Aus';
+            }
+
+            const exBellPill = document.getElementById('examinerBellPill');
+            if (exBellPill) {
+                exBellPill.classList.toggle('bell-active', isBellRinging);
+                exBellPill.innerText = isBellRinging ? '🔔 Glocke: GELÄUTET!' : '🔔 Glocke: Keine';
+            }
+
+            const sRedPill = document.getElementById('sharedExaminerRedPill');
+            if (sRedPill) {
+                sRedPill.classList.toggle('red-active', globalRedFlagActive);
+                sRedPill.innerText = globalRedFlagActive ? '🚩 Rote Flagge: AN' : '🚩 Rote Flagge: Aus';
+            }
+
+            const sBellPill = document.getElementById('sharedExaminerBellPill');
+            if (sBellPill) {
+                sBellPill.classList.toggle('bell-active', isBellRinging);
+                sBellPill.innerText = isBellRinging ? '🔔 Glocke: GELÄUTET!' : '🔔 Glocke: Keine';
+            }
+
+            const sRedBtn = document.getElementById('sharedBtnRedFlag');
+            if (sRedBtn) {
+                sRedBtn.classList.toggle('active', globalRedFlagActive);
+                sRedBtn.innerText = globalRedFlagActive ? '🚩 Rote Flagge: AN' : '🚩 Rote Flagge: Aus';
+            }
+
+            const sBellBtn = document.getElementById('sharedBtnBell');
+            if (sBellBtn) {
+                sBellBtn.classList.toggle('ringing', isBellRinging);
+                sBellBtn.innerText = isBellRinging ? '🔔 Glocke läutet...' : '🔔 Glocke';
+            }
+
+            const whiteAllBtn = document.getElementById('btnWhiteAthletesTower');
+            if (whiteAllBtn) {
+                whiteAllBtn.classList.toggle('active', whiteFlagAthletesAndTowerActive);
+                whiteAllBtn.innerText = whiteFlagAthletesAndTowerActive
+                    ? '🏳 Weiße Fahne zu Sportlern und Zielturm: AN'
+                    : '🏳 Weiße Fahne zu Sportlern und Zielturm';
+            }
+
+            const redAllBtn = document.getElementById('btnRedAthletesTower');
+            if (redAllBtn) {
+                redAllBtn.classList.toggle('active', redFlagAthletesAndTowerActive);
+                redAllBtn.innerText = redFlagAthletesAndTowerActive
+                    ? '🚩 Rote Fahne zu Sportlern und zum Zielturm: AN'
+                    : '🚩 Rote Flagge zu Sportlern und zum Zielturm';
+            }
+
+            const exWhiteAllPill = document.getElementById('examinerWhiteAllPill');
+            if (exWhiteAllPill) {
+                exWhiteAllPill.classList.toggle('white-all-active', whiteFlagAthletesAndTowerActive);
+                exWhiteAllPill.innerText = whiteFlagAthletesAndTowerActive
+                    ? '🏳 Sportler & Zielturm: WEISS (AN)'
+                    : '🏳 Sportler & Zielturm: Aus';
+            }
+
+            const exRedAllPill = document.getElementById('examinerRedAllPill');
+            if (exRedAllPill) {
+                exRedAllPill.classList.toggle('red-active', redFlagAthletesAndTowerActive);
+                exRedAllPill.innerText = redFlagAthletesAndTowerActive
+                    ? '🚩 Sportler & Zielturm: ROT (AN)'
+                    : '🚩 Sportler & Zielturm: Aus';
+            }
+
+            const sWhiteAllPill = document.getElementById('sharedWhiteAllPill');
+            if (sWhiteAllPill) {
+                sWhiteAllPill.classList.toggle('white-all-active', whiteFlagAthletesAndTowerActive);
+                sWhiteAllPill.innerText = whiteFlagAthletesAndTowerActive
+                    ? '🏳 Sportler & Zielturm: WEISS'
+                    : '🏳 Sportler & Zielturm: Aus';
+            }
+
+            const sRedAllPill = document.getElementById('sharedRedAllPill');
+            if (sRedAllPill) {
+                sRedAllPill.classList.toggle('red-active', redFlagAthletesAndTowerActive);
+                sRedAllPill.innerText = redFlagAthletesAndTowerActive
+                    ? '🚩 Sportler & Zielturm: ROT'
+                    : '🚩 Sportler & Zielturm: Aus';
+            }
+        }
+
+        const _origInit = init;
+        init = function() {
+            _origInit();
+            syncOfficialFlagsUI();
+            syncExamineeSignalsUI();
+        };
+
+        const _origResetAllValues = resetAllValues;
+        resetAllValues = function() {
+            sideJudgeFlag = null;
+            finishTowerWhite = false;
+            finishTowerWhiteLight = false;
+            syncOfficialFlagsUI();
+            globalRedFlagActive = false;
+            whiteFlagAthletesAndTowerActive = false;
+            redFlagAthletesAndTowerActive = false;
+            bellActiveUntil = 0;
+            bellArmedForAbort = false;
+            bellLastRangAt = 0;
+            raceAborted = false;
+            if (bellTimerId) {
+                clearTimeout(bellTimerId);
+                bellTimerId = null;
+            }
+            _origResetAllValues();
+            syncExamineeSignalsUI();
+        };
+
+        init();
+    </script>
+</body>
+</html>
